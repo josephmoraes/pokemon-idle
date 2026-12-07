@@ -2,10 +2,11 @@ const { app, BrowserWindow, dialog, ipcMain, Notification, screen } = require('e
 const { join } = require('node:path')
 const { pathToFileURL } = require('node:url')
 const { randomBytes } = require('node:crypto')
+const { writeFile } = require('node:fs/promises')
 const { checkedPreferences, loadPreferences, savePreferences, visibleBounds } = require('./preferences.cjs')
 const { applyRestore, exportBackup, stageRestore } = require('./saveFiles.cjs')
 
-let origin = process.env.POKEMON_IDLE_UI_ORIGIN || 'http://localhost:5173'
+let origin = process.env.POKEMON_IDLE_UI_ORIGIN || 'http://127.0.0.1:5175'
 let stopLocalServer
 let token
 let saveFile
@@ -30,6 +31,12 @@ let shuttingDown = false
 let pollSave
 let applyingBounds = false
 let onboarding = false
+
+function signalLauncher(state) {
+  const statusFile = process.env.POKEMON_IDLE_LAUNCH_STATUS
+  if (!statusFile) return
+  void writeFile(statusFile, state + '\n', 'utf8').catch(error => console.error('Unable to signal launcher:', error.message))
+}
 
 function queueSave() {
   clearTimeout(pollSave)
@@ -118,7 +125,10 @@ function openWindow(name, pokemon) {
     if (new URL(url).origin !== new URL(origin).origin) event.preventDefault()
   })
   win.on('page-title-updated', event => event.preventDefault())
-  win.once('ready-to-show', () => win.show())
+  win.once('ready-to-show', () => {
+    win.show()
+    if (name === 'main') signalLauncher('shown')
+  })
   win.on('move', () => remember(name, win))
   win.on('resize', () => remember(name, win))
   win.on('close', () => remember(name, win))
@@ -282,6 +292,7 @@ else {
     ready = true
     openWindow('main')
   }).catch(error => {
+    signalLauncher('error:' + error.message)
     dialog.showErrorBox('Pokémon Idle could not open', error.message)
     app.quit()
   })

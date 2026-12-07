@@ -9,5 +9,5 @@ if (-not (Test-Path -LiteralPath $compiler -PathType Leaf)) {
 $output = [System.IO.Path]::GetFullPath($OutputPath)
 $source = Join-Path $PSScriptRoot 'launcher/Launcher.cs'
 $icon = Join-Path $PSScriptRoot '../desktop/assets/pokeball.ico'
-& $compiler '/nologo' '/target:exe' '/platform:x64' '/optimize+' '/codepage:65001' "/win32icon:$icon" "/out:$output" $source
+& $compiler '/nologo' '/target:winexe' '/platform:x64' '/optimize+' '/codepage:65001' '/reference:System.Windows.Forms.dll' '/reference:System.Drawing.dll' "/win32icon:$icon" "/out:$output" $source
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

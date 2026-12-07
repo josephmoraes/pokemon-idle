@@ -40,8 +40,8 @@ export function rollAttack(attacker: Combatant, defender: Combatant, skill: Batt
 }
 
 export function battleExperience(baseExperience: number, opponentLevel: number): number {
-  // Idle battles grant one fifth of the original base reward.
-  return Math.max(1, Math.floor(baseExperience * opponentLevel / 35))
+  // Idle battles grant 50% of the original base reward.
+  return Math.max(1, Math.floor(baseExperience * opponentLevel / 14))
 }
 
 export function areaExperience(xp: number, pokemonLevel: number, areaMaxLevel: number): number {
@@ -53,7 +53,9 @@ export function areaExperience(xp: number, pokemonLevel: number, areaMaxLevel: n
 }
 
 export function experienceShares(ids: readonly number[], winner: number, xp: number) {
-  const others = ids.length - 1
-  const shared = others > 0 ? Math.floor(xp / 2 / others) : 0
-  return ids.map(id => ({ id, amount: id === winner ? xp : shared }))
+  const shared = Math.floor(xp * 0.8)
+  return ids.map(id => ({
+    id,
+    amount: id === winner ? xp : shared
+  }))
 }

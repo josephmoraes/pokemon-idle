@@ -1,6 +1,6 @@
 {
   "name": "pokemon-idle",
-  "version": "0.1.0",
+  "version": "1.0.5",
   "private": true,
   "description": "A private Pokémon idle RPG inspired by Kanto.",
   "type": "module",
@@ -14,7 +14,7 @@
     "dev": "concurrently --kill-others --success first -n BACKEND,FRONTEND,DESKTOP \"npm run dev:backend\" \"npm run dev:frontend\" \"npm run dev:desktop\"",
     "dev:backend": "npm run dev -w backend",
     "dev:frontend": "npm run dev -w frontend",
-    "dev:desktop": "wait-on http-get://127.0.0.1:3001/api/health http-get://localhost:5173 && npm run dev -w desktop",
+    "dev:desktop": "wait-on http-get://127.0.0.1:3001/api/health http-get://127.0.0.1:5175 && npm run dev -w desktop",
     "test": "vitest run",
     "test:watch": "vitest",
     "release:windows": "node scripts/package-windows.mjs",
