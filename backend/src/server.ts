@@ -1,6 +1,7 @@
 import express from 'express'
 import cors from 'cors'
 import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { db, databasePath } from './database.js'
 import { availableMigrations, runMigrations } from './migrate.js'
 import { CoreError, PokemonCore } from './pokemonCore.js'
@@ -21,7 +22,8 @@ if (existingSchema) {
   }
 }
 runMigrations()
-if (process.env.POKEMON_IDLE_CATALOG) seedCatalog(db, process.env.POKEMON_IDLE_CATALOG)
+const catalog = process.env.POKEMON_IDLE_CATALOG ?? fileURLToPath(new URL('../../data/kanto-catalog.json', import.meta.url))
+seedCatalog(db, catalog)
 
 const app = express()
 const PORT = Number(process.env.POKEMON_IDLE_PORT ?? 3001)
