@@ -1,9 +1,16 @@
-import { db } from './database.js'
+import type { DatabaseSync } from 'node:sqlite'
+import { db as defaultDatabase } from './database.js'
 import { readdirSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { join } from 'node:path'
 
-export function runMigrations() {
+const migrationsDir = fileURLToPath(new URL('../src/migrations/', import.meta.url))
+
+export function availableMigrations() {
+  return readdirSync(migrationsDir).filter(file => file.endsWith('.sql')).sort()
+}
+
+export function runMigrations(db: DatabaseSync = defaultDatabase) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS schema_migrations (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -11,14 +18,6 @@ export function runMigrations() {
       applied_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
     );
   `)
-
-  const migrationsDir = fileURLToPath(
-    new URL('../src/migrations/', import.meta.url)
-  )
-
-  const files = readdirSync(migrationsDir)
-    .filter(file => file.endsWith('.sql'))
-    .sort()
 
   const checkMigration = db.prepare(`
     SELECT id
@@ -31,25 +30,24 @@ export function runMigrations() {
     VALUES (?)
   `)
 
-  for (const file of files) {
-    if (checkMigration.get(file)) {
-      continue
-    }
-
+  for (const file of availableMigrations()) {
     const sql = readFileSync(
       join(migrationsDir, file),
       'utf-8'
     )
 
-    db.exec('BEGIN TRANSACTION')
+    db.exec('BEGIN IMMEDIATE')
 
     try {
-      db.exec(sql)
-      registerMigration.run(file)
+      const pending = !checkMigration.get(file)
+      if (pending) {
+        db.exec(sql)
+        registerMigration.run(file)
+      }
 
       db.exec('COMMIT')
 
-      console.log(`Migration applied: ${file}`)
+      if (pending) console.log(`Migration applied: ${file}`)
     } catch (error) {
       db.exec('ROLLBACK')
 

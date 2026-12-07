@@ -1,0 +1,3 @@
+Pokémon FireRed and LeafGreen front and back battle sprites, Pokédex #001–151.
+Source: https://github.com/PokeAPI/sprites/tree/d7b009d97244ac1454f6ef44ed808ad5b9f8edab/sprites/pokemon/versions/generation-iii/firered-leafgreen
+See LICENCE.txt for the upstream notice.

@@ -58,6 +58,8 @@ const customMoves = [
 ]
 
 const customLearnsets = [
+  { speciesId: 4, moveId: 52, level: 5 },
+  { speciesId: 7, moveId: 145, level: 5 },
   { speciesId: 63, moveId: 93, level: 1 },
   { speciesId: 104, moveId: 125, level: 1 },
   { speciesId: 132, moveId: 33, level: 1 },

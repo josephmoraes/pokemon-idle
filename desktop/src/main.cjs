@@ -1,51 +1,288 @@
-const { app, BrowserWindow } = require('electron')
+const { app, BrowserWindow, dialog, ipcMain, Notification, screen } = require('electron')
+const { join } = require('node:path')
+const { pathToFileURL } = require('node:url')
+const { randomBytes } = require('node:crypto')
+const { checkedPreferences, loadPreferences, savePreferences, visibleBounds } = require('./preferences.cjs')
+const { applyRestore, exportBackup, stageRestore } = require('./saveFiles.cjs')
 
-let mainWindow = null
+let origin = process.env.POKEMON_IDLE_UI_ORIGIN || 'http://localhost:5173'
+let stopLocalServer
+let token
+let saveFile
+let migrations
+let stopping = false
+let ready = false
+const definitions = {
+  main: ['Pokémon Idle', 650, 220],
+  map: ['Kanto Map', 680, 490],
+  party: ['Party', 760, 530],
+  storage: ['Pokémon PC', 750, 570],
+  pokemon: ['Pokémon Details', 720, 570],
+  career: ['Career Mode', 690, 620],
+  training: ['Training Battle', 650, 460],
+  settings: ['Settings', 530, 560],
+}
 
-function createWindow() {
-  mainWindow = new BrowserWindow({
-    title: 'Pokémon Idle',
-    width: 650,
-    height: 220,
-    minWidth: 600,
-    minHeight: 200,
-    resizable: true,
-    maximizable: false,
+const windows = new Map()
+let state
+let file
+let shuttingDown = false
+let pollSave
+let applyingBounds = false
+let onboarding = false
+
+function queueSave() {
+  clearTimeout(pollSave)
+  pollSave = setTimeout(flush, 250)
+}
+
+function flush() {
+  clearTimeout(pollSave)
+  if (!state) return
+  try {
+    savePreferences(file, state)
+  } catch (error) {
+    console.error('Unable to save desktop preferences:', error.message)
+  }
+}
+
+function layout(name, previous) {
+  const [, width, height] = definitions[name]
+  const main = name === 'main'
+  const extended = main && state.settings.mode === 'extended'
+  const defaults = { width: extended ? 980 : width, height: extended ? 450 : height }
+  const minimum = main
+    ? { width: extended ? 640 : 570, height: extended ? 360 : 220 }
+    : { width: 370, height: 240 }
+  const key = main ? state.settings.mode : name
+  const position = previous && !state.bounds[key] ? { ...defaults, x: previous.x, y: previous.y } : defaults
+  const bounds = visibleBounds(state.bounds[key] ?? (previous ? position : null), defaults, screen.getAllDisplays(), minimum)
+  return { bounds, minimum, key }
+}
+
+function location(name, pokemon) {
+  const url = new URL(origin)
+  if (name !== 'main') url.searchParams.set('panel', name)
+  if (name === 'pokemon') url.searchParams.set('pokemon', String(pokemon))
+  return url.href
+}
+
+function remember(name, win) {
+  if (applyingBounds || (name === 'main' && onboarding) || win.isDestroyed() || win.isMinimized() || win.isMaximized()) return
+  const key = name === 'main' ? state.settings.mode : name
+  state.bounds[key] = win.getNormalBounds()
+  queueSave()
+}
+
+function authorized(event, mainOnly = false) {
+  const window = BrowserWindow.fromWebContents(event.sender)
+  const top = event.senderFrame && event.senderFrame === event.sender.mainFrame
+  return top && window && new URL(event.senderFrame.url).origin === new URL(origin).origin &&
+    (mainOnly ? windows.get('main') === window : [...windows.values()].includes(window))
+}
+
+function openWindow(name, pokemon) {
+  const existing = windows.get(name)
+  if (existing && !existing.isDestroyed()) {
+    const target = location(name, pokemon)
+    if (name === 'pokemon' && existing.webContents.getURL() !== target) void existing.loadURL(target)
+    if (existing.isMinimized()) existing.restore()
+    existing.show()
+    existing.focus()
+    return
+  }
+  const { bounds, minimum } = layout(name)
+  const win = new BrowserWindow({
+    title: definitions[name][0],
+    icon: join(__dirname, '..', 'assets', 'pokeball.ico'),
+    ...bounds,
+    minWidth: minimum.width,
+    minHeight: minimum.height,
+    show: false,
+    maximizable: name !== 'main',
     autoHideMenuBar: true,
-    backgroundColor: '#0f172a',
-
+    alwaysOnTop: name === 'main' && state.settings.alwaysOnTop,
+    backgroundColor: '#0a131b',
     webPreferences: {
+      preload: join(__dirname, 'preload.cjs'),
       nodeIntegration: false,
       contextIsolation: true,
-      sandbox: true
+      sandbox: true,
+      autoplayPolicy: 'no-user-gesture-required',
+      additionalArguments: token ? ['--idle-session=' + token] : [],
+    },
+  })
+  windows.set(name, win)
+  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+  win.webContents.on('will-navigate', (event, url) => {
+    if (new URL(url).origin !== new URL(origin).origin) event.preventDefault()
+  })
+  win.on('page-title-updated', event => event.preventDefault())
+  win.once('ready-to-show', () => win.show())
+  win.on('move', () => remember(name, win))
+  win.on('resize', () => remember(name, win))
+  win.on('close', () => remember(name, win))
+  win.on('closed', () => {
+    windows.delete(name)
+    if (name === 'main' && !shuttingDown) app.quit()
+  })
+  void win.loadURL(location(name, pokemon)).catch(error => console.error('Unable to load ' + name + ':', error.message))
+}
+
+function applyBounds(win, bounds, minimum) {
+  applyingBounds = true
+  try {
+    win.setMinimumSize(minimum.width, minimum.height)
+    win.setBounds(bounds)
+  } finally {
+    applyingBounds = false
+  }
+}
+
+function registerIpc() {
+  ipcMain.handle('idle:onboarding', (event, enabled) => {
+    if (!authorized(event, true) || typeof enabled !== 'boolean' || onboarding === enabled) return
+    const main = windows.get('main')
+    if (enabled) {
+      remember('main', main)
+      onboarding = true
+      const area = screen.getDisplayMatching(main.getBounds()).workArea
+      const width = Math.min(820, area.width)
+      const height = Math.min(520, area.height)
+      applyBounds(main, { width, height, x: area.x + Math.round((area.width - width) / 2),
+        y: area.y + Math.round((area.height - height) / 2) }, { width: Math.min(480, width), height: Math.min(375, height) })
+    } else {
+      const { bounds, minimum } = layout('main', main.getNormalBounds())
+      applyBounds(main, bounds, minimum)
+      onboarding = false
     }
   })
-
-  mainWindow.loadURL('http://localhost:5173')
-
-  mainWindow.on('closed', () => {
-    mainWindow = null
+  ipcMain.handle('idle:preferences:get', event => authorized(event) ? state.settings : null)
+  ipcMain.handle('idle:preferences:set', (event, change) => {
+    if (!authorized(event)) return null
+    const previous = state.settings
+    const main = windows.get('main')
+    if (main) remember('main', main)
+    state.settings = checkedPreferences(change, previous)
+    if (main) {
+      if (!onboarding && previous.mode !== state.settings.mode) {
+        const old = main.getNormalBounds()
+        const { bounds, minimum } = layout('main', old)
+        applyBounds(main, bounds, minimum)
+      }
+      if (previous.alwaysOnTop !== state.settings.alwaysOnTop) main.setAlwaysOnTop(state.settings.alwaysOnTop)
+    }
+    flush()
+    for (const win of windows.values()) win.webContents.send('idle:preferences:changed', state.settings)
+    return state.settings
+  })
+  ipcMain.handle('idle:panel:open', (event, name, pokemon) => {
+    if (!authorized(event) || typeof name !== 'string' || name === 'main' || !Object.hasOwn(definitions, name)) return
+    if (name === 'pokemon' && (!Number.isSafeInteger(pokemon) || pokemon < 1)) return
+    openWindow(name, pokemon)
+  })
+  ipcMain.handle('idle:notify', (event, title, body) => {
+    if (!authorized(event, true) || !state.settings.notifications || !Notification.isSupported() ||
+        typeof title !== 'string' || typeof body !== 'string') return
+    new Notification({ title: title.slice(0, 80), body: body.slice(0, 180), silent: true }).show()
+  })
+  ipcMain.handle('idle:backup:export', async event => {
+    if (!authorized(event)) return false
+    const owner = BrowserWindow.fromWebContents(event.sender)
+    const selected = await dialog.showSaveDialog(owner, {
+      title: 'Export Pokémon Idle save',
+      defaultPath: 'pokemon-idle-backup.db',
+      filters: [{ name: 'SQLite save', extensions: ['db', 'sqlite'] }],
+    })
+    if (selected.canceled || !selected.filePath) return false
+    try {
+      await exportBackup(saveFile, selected.filePath)
+      return true
+    } catch (error) {
+      dialog.showErrorBox('Backup could not be exported', error.message)
+      return false
+    }
+  })
+  ipcMain.handle('idle:backup:restore', async event => {
+    if (!authorized(event) || !app.isPackaged) return false
+    const owner = BrowserWindow.fromWebContents(event.sender)
+    const selected = await dialog.showOpenDialog(owner, {
+      title: 'Choose a Pokémon Idle save',
+      properties: ['openFile'],
+      filters: [{ name: 'SQLite save', extensions: ['db', 'sqlite'] }],
+    })
+    if (selected.canceled || !selected.filePaths[0]) return false
+    const decision = await dialog.showMessageBox(owner, {
+      type: 'warning', title: 'Restore save', buttons: ['Cancel', 'Restore and restart'],
+      defaultId: 0, cancelId: 0, message: 'Replace the current save with the selected backup?',
+      detail: 'The game will restart and keep a backup of the current save.',
+    })
+    if (decision.response !== 1) return false
+    try {
+      await stageRestore(selected.filePaths[0], saveFile, migrations)
+      app.relaunch()
+      app.quit()
+      return true
+    } catch (error) {
+      dialog.showErrorBox('Save could not be restored', error.message)
+      return false
+    }
   })
 }
 
-const singleInstance = app.requestSingleInstanceLock()
+async function embeddedServer() {
+  token = randomBytes(24).toString('hex')
+  const root = app.getAppPath()
+  Object.assign(process.env, {
+    POKEMON_IDLE_DATABASE: saveFile,
+    POKEMON_IDLE_PORT: '0',
+    POKEMON_IDLE_SESSION_TOKEN: token,
+    POKEMON_IDLE_CATALOG: join(root, 'data', 'kanto-catalog.json'),
+    POKEMON_IDLE_FRONTEND: join(root, 'frontend', 'dist'),
+  })
+  const server = await import(pathToFileURL(join(root, 'backend', 'dist', 'server.mjs')).href)
+  stopLocalServer = server.stopServer
+  origin = 'http://127.0.0.1:' + await server.serverReady
+}
 
-if (!singleInstance) {
-  app.quit()
-} else {
+if (!app.requestSingleInstanceLock()) app.quit()
+else {
   app.on('second-instance', () => {
-    if (mainWindow) {
-      if (mainWindow.isMinimized()) {
-        mainWindow.restore()
-      }
-
-      mainWindow.focus()
+    if (ready) openWindow('main')
+  })
+  app.on('before-quit', event => {
+    shuttingDown = true
+    for (const [name, win] of windows) remember(name, win)
+    flush()
+    if (stopLocalServer) {
+      event.preventDefault()
+      if (stopping) return
+      stopping = true
+      void stopLocalServer().catch(error => console.error('Unable to close the save:', error)).finally(() => {
+        stopLocalServer = undefined
+        app.quit()
+      })
     }
   })
-
-  app.whenReady().then(createWindow)
-
-  app.on('window-all-closed', () => {
+  app.whenReady().then(async () => {
+    if (process.platform === 'win32' && !app.isPackaged) app.setAppUserModelId(process.execPath)
+    file = join(app.getPath('userData'), 'idle-desktop.json')
+    state = loadPreferences(file)
+    migrations = app.isPackaged
+      ? join(app.getAppPath(), 'backend', 'src', 'migrations')
+      : join(__dirname, '..', '..', 'backend', 'src', 'migrations')
+    saveFile = app.isPackaged
+      ? join(app.getPath('userData'), 'saves', 'pokemon-idle.db')
+      : process.env.POKEMON_IDLE_DATABASE || join(__dirname, '..', '..', 'database', 'pokemon-idle.db')
+    if (app.isPackaged) {
+      await applyRestore(saveFile, migrations)
+      await embeddedServer()
+    }
+    registerIpc()
+    ready = true
+    openWindow('main')
+  }).catch(error => {
+    dialog.showErrorBox('Pokémon Idle could not open', error.message)
     app.quit()
   })
 }

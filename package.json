@@ -17,12 +17,14 @@
     "dev:desktop": "wait-on http-get://127.0.0.1:3001/api/health http-get://localhost:5173 && npm run dev -w desktop",
     "test": "vitest run",
     "test:watch": "vitest",
+    "release:windows": "node scripts/package-windows.mjs",
     "validate:data": "tsx backend/src/importers/validateData.ts"
   },
   "license": "UNLICENSED",
   "devDependencies": {
     "@types/node": "^26.6.11",
     "concurrently": "^10.1.0",
+    "esbuild": "0.28.2",
     "typescript": "^7.0.2",
     "vitest": "^5.1.2",
     "wait-on": "^9.5.1"
@@ -30,4 +32,4 @@
   "allowScripts": {
     "esbuild@0.28.2": true
   }
-} 
+}
