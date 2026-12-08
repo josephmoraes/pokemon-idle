@@ -4,6 +4,8 @@ name: Build and Release Pokemon Idle
 on:
   workflow_dispatch:
   push:
+    branches:
+      - develop
     tags:
       - 'v*'
 
