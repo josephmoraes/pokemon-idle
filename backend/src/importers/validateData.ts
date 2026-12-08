@@ -1,8 +1,17 @@
 import { db } from '../database.js'
 import { runMigrations } from '../migrate.js'
+import { seedCatalog } from '../catalogSeed.js'
+import { fileURLToPath } from 'node:url'
 
 try {
   runMigrations()
+
+  seedCatalog(
+    db,
+    fileURLToPath(
+      new URL('../../../data/kanto-catalog.json', import.meta.url)
+    )
+  )
 
   const tables = [
     'pokemon_species',
@@ -12,14 +21,6 @@ try {
   ]
 
   console.log('\n===== DATABASE REPORT =====')
-
-  for (const table of tables) {
-    const result = db.prepare(`
-      SELECT COUNT(*) AS total FROM ${table}
-    `).get()
-
-    console.log(`${table}: ${result?.total}`)
-  }
 
   const species = db.prepare(`
     SELECT id FROM pokemon_species
