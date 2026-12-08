@@ -8,7 +8,9 @@ import { spawnSync } from 'node:child_process'
 const root = fileURLToPath(new URL('../', import.meta.url))
 const output = resolve(process.argv[2] ?? join(root, 'release'))
 const work = resolve(process.argv[3] ?? join(root, 'build'))
-const version = '1.0.2'
+const version = JSON.parse(
+  readFileSync(join(root, 'package.json'), 'utf8')
+).version
 const iconEditor = process.argv[4] ?? process.env.POKEMON_IDLE_RCEDIT
 const icon = join(root, 'desktop', 'assets', 'pokeball.ico')
 const name = 'PokemonIdle-' + version + '-win-' + process.arch

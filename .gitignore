@@ -1,26 +1,41 @@
+
+# Dependencies
 node_modules/
+
+# Build and distribution
 dist/
 build/
 out/
 release/
+downloads/
 coverage/
 
+# Environment
 .env
 .env.*
 !.env.example
 
+# Database and saves
 *.db
 *.db-shm
 *.db-wal
 *.sqlite
 *.sqlite3
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite3-wal
+*.sqlite3-shm
 
+# Backups
 backups/
-*.log
-
-.DS_Store
-Thumbs.db
 
 # Logs
 logs/
 *.log
+
+# Temporary files
+*.tmp
+
+# Operating system
+.DS_Store
+Thumbs.db
