@@ -1,4 +1,3 @@
-
 name: Build and Release Pokemon Idle
 
 on:
@@ -7,7 +6,7 @@ on:
     branches:
       - develop
     tags:
-      - 'v*'
+      - "v*"
 
 permissions:
   contents: read
@@ -23,8 +22,8 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '24'
-          cache: 'npm'
+          node-version: "24"
+          cache: "npm"
 
       - name: Install dependencies
         run: npm ci
@@ -47,6 +46,11 @@ jobs:
       - name: Build Windows package
         run: npm run release:windows
 
+      - name: Build update launcher
+        shell: powershell
+        run: |
+          & ./scripts/build-updater.ps1
+
       - name: Generate SHA256 checksums
         shell: pwsh
         run: |
@@ -62,7 +66,9 @@ jobs:
           path: |
             release/*.zip
             release/*.sha256
-          if-no-files-found: error
+            release/PokemonIdleLauncher.exe
+
+      
 
   publish-release:
     needs: build-windows
