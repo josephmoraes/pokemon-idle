@@ -4,7 +4,12 @@ const { pathToFileURL } = require('node:url')
 const { randomBytes } = require('node:crypto')
 const { writeFile } = require('node:fs/promises')
 const { checkedPreferences, loadPreferences, savePreferences, visibleBounds } = require('./preferences.cjs')
-const { applyRestore, exportBackup, stageRestore } = require('./saveFiles.cjs')
+const {
+  applyRestore,
+  exportBackup,
+  stageRestore,
+  createUpdateBackup
+} = require('./saveFiles.cjs')
 
 let origin = process.env.POKEMON_IDLE_UI_ORIGIN || 'http://127.0.0.1:5175'
 let stopLocalServer
@@ -159,8 +164,10 @@ function registerIpc() {
       const area = screen.getDisplayMatching(main.getBounds()).workArea
       const width = Math.min(820, area.width)
       const height = Math.min(520, area.height)
-      applyBounds(main, { width, height, x: area.x + Math.round((area.width - width) / 2),
-        y: area.y + Math.round((area.height - height) / 2) }, { width: Math.min(480, width), height: Math.min(375, height) })
+      applyBounds(main, {
+        width, height, x: area.x + Math.round((area.width - width) / 2),
+        y: area.y + Math.round((area.height - height) / 2)
+      }, { width: Math.min(480, width), height: Math.min(375, height) })
     } else {
       const { bounds, minimum } = layout('main', main.getNormalBounds())
       applyBounds(main, bounds, minimum)
@@ -193,7 +200,7 @@ function registerIpc() {
   })
   ipcMain.handle('idle:notify', (event, title, body) => {
     if (!authorized(event, true) || !state.settings.notifications || !Notification.isSupported() ||
-        typeof title !== 'string' || typeof body !== 'string') return
+      typeof title !== 'string' || typeof body !== 'string') return
     new Notification({ title: title.slice(0, 80), body: body.slice(0, 180), silent: true }).show()
   })
   ipcMain.handle('idle:backup:export', async event => {
@@ -285,13 +292,23 @@ else {
       ? join(app.getPath('userData'), 'saves', 'pokemon-idle.db')
       : process.env.POKEMON_IDLE_DATABASE || join(__dirname, '..', '..', 'database', 'pokemon-idle.db')
     if (app.isPackaged) {
+      if (process.argv.includes('--backup-before-update')) {
+        await createUpdateBackup(saveFile, migrations)
+        app.exit(0)
+        return
+      }
+
       await applyRestore(saveFile, migrations)
       await embeddedServer()
     }
     registerIpc()
     ready = true
     openWindow('main')
-  }).catch(error => {
+  if (process.argv.includes('--backup-before-update')) {
+    console.error('Update backup failed:', error.message)
+    app.exit(1)
+    return
+  }
     signalLauncher('error:' + error.message)
     dialog.showErrorBox('Pokémon Idle could not open', error.message)
     app.quit()

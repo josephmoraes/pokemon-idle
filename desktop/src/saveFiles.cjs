@@ -78,4 +78,35 @@ async function exportBackup(save, destination) {
   }
 }
 
-module.exports = { applyRestore, exportBackup, stageRestore, validateBackup }
+async function createUpdateBackup(save, migrations) {
+  if (!existsSync(save)) return null
+
+  const folder = join(dirname(save), 'update-backups')
+  mkdirSync(folder, { recursive: true })
+
+  const stamp = new Date().toISOString().replaceAll(':', '-')
+  const destination = join(
+    folder,
+    'battle-save-' + stamp + '-pre-update.db'
+  )
+
+  const pending = destination + '.tmp'
+
+  try {
+    await copyDatabase(save, pending)
+    validateBackup(pending, migrations)
+    renameSync(pending, destination)
+
+    return destination
+  } finally {
+    rmSync(pending, { force: true })
+  }
+}
+
+module.exports = {
+  applyRestore,
+  exportBackup,
+  stageRestore,
+  validateBackup,
+  createUpdateBackup
+}

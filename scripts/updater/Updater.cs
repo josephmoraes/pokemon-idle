@@ -178,6 +178,46 @@ internal static class Updater
         }
     }
 
+    private static void BackupBeforeUpdate()
+        {
+            if (!GameExists()) return;
+
+            if (Process.GetProcessesByName("PokemonIdle").Length > 0)
+                throw new Exception(
+                    "Close Pokemon Idle before updating.");
+
+            string executable = Path.Combine(
+                Game, "PokemonIdle.exe");
+
+            using (Process process = Process.Start(
+                new ProcessStartInfo
+                {
+                    FileName = executable,
+                    Arguments = "--backup-before-update",
+                    WorkingDirectory = Game,
+                    UseShellExecute = false,
+                    CreateNoWindow = true
+                }))
+            {
+                if (process == null)
+                    throw new Exception(
+                        "Unable to start save backup.");
+
+                if (!process.WaitForExit(60000))
+                {
+                    process.Kill();
+                    process.WaitForExit();
+
+                    throw new Exception(
+                        "Save backup timed out.");
+                }
+
+                if (process.ExitCode != 0)
+                    throw new Exception(
+                        "Save backup failed. Update cancelled.");
+            }
+        }
+
     private static void Install(
         string archive, Version version)
     {
@@ -277,6 +317,26 @@ internal static class Updater
                 return;
             }
 
+            if (GameExists())
+                {
+                    DialogResult decision = MessageBox.Show(
+                        window,
+                        "Current version: v" + installed + "\n" +
+                        "New version: v" + latest + "\n\n" +
+                        "Would you like to update Pokemon Idle now?",
+                        "Update Available",
+                        MessageBoxButtons.YesNo,
+                        MessageBoxIcon.Information,
+                        MessageBoxDefaultButton.Button2
+                    );
+
+                    if (decision != DialogResult.Yes)
+                    {
+                        window.SetStatus("STARTING GAME...", 100);
+                        return;
+                    }
+                }
+
             string name =
                 "PokemonIdle-" + latest + "-win-x64.zip";
 
@@ -314,7 +374,13 @@ internal static class Updater
                     VerifyChecksum(archive, checksum));
 
                 window.SetStatus(
-                    "INSTALANDO ATUALIZACAO...", 90);
+                    "BACKING UP SAVE...", 85);
+
+                await Task.Run(() =>
+                    BackupBeforeUpdate());
+
+                window.SetStatus(
+                    "INSTALLING UPDATE...", 90);
 
                 await Task.Run(() =>
                     Install(archive, latest));
