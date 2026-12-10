@@ -7,6 +7,12 @@ async function copyDatabase(source, destination) {
   const db = new DatabaseSync(source, { readOnly: true })
   try {
     await backup(db, destination)
+    const copied = new DatabaseSync(destination)
+    try {
+      copied.exec('PRAGMA wal_checkpoint(TRUNCATE); PRAGMA journal_mode = DELETE;')
+    } finally {
+      copied.close()
+    }
   } finally {
     db.close()
   }
@@ -102,6 +108,8 @@ async function createUpdateBackup(save, migrations) {
     return destination
   } finally {
     rmSync(pending, { force: true })
+    rmSync(pending + '-shm', { force: true })
+    rmSync(pending + '-wal', { force: true })
   }
 }
 

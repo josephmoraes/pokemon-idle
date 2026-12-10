@@ -1,4 +1,3 @@
-
 using System;
 using System.IO;
 using System.IO.Compression;
@@ -13,45 +12,53 @@ using System.Web.Script.Serialization;
 
 internal static class Updater
 {
-    private const string Repository =
-        "josephmoraes/pokemon-idle";
-
-    private const string ApiUrl =
-        "https://api.github.com/repos/" +
-        Repository + "/releases/latest";
-
-    private static readonly string Root =
-        AppDomain.CurrentDomain.BaseDirectory;
-
-    private static readonly string Game =
-        Path.Combine(Root, "game");
-
-    private static readonly string Updates =
-        Path.Combine(Root, "updates");
-
-    private static readonly string Rollback =
-        Path.Combine(Root, "rollback");
-
-    private static readonly JavaScriptSerializer Json =
-        new JavaScriptSerializer();
+    private const string ApiUrl = "https://api.github.com/repos/josephmoraes/pokemon-idle/releases/latest";
+    private static readonly string Root = AppDomain.CurrentDomain.BaseDirectory;
+    private static readonly string Game = Path.Combine(Root, "game");
+    private static readonly string Updates = Path.Combine(Root, "updates");
+    private static readonly string Rollback = Path.Combine(Root, "rollback");
+    private static readonly JavaScriptSerializer Json = new JavaScriptSerializer();
+    private static string approvedTag;
+    private static string receipt;
+    private static bool installedUpdate;
+    private static bool hadPrevious;
+    private static bool unsafeToStart;
 
     [STAThread]
-    private static void Main()
+    private static void Main(string[] args)
     {
         bool created;
-
-        using (Mutex mutex = new Mutex(
-            true, "PokemonIdleDistributionLauncher", out created))
+        using (Mutex mutex = new Mutex(true, "PokemonIdleDistributionLauncher", out created))
         {
             if (!created) return;
-
-            ServicePointManager.SecurityProtocol =
-                SecurityProtocolType.Tls12;
-
-            Application.EnableVisualStyles();
-            Application.SetCompatibleTextRenderingDefault(false);
-
-            Application.Run(new LauncherWindow());
+            try
+            {
+                for (int i = 0; i < args.Length; i++)
+                {
+                    if (args[i] == "--approved-tag" && i + 1 < args.Length)
+                        approvedTag = args[++i];
+                    else if (args[i] == "--wait-pid" && i + 1 < args.Length)
+                    {
+                        int pid = int.Parse(args[++i]);
+                        Process previous = null;
+                        try { previous = Process.GetProcessById(pid); }
+                        catch (ArgumentException) { }
+                        if (previous != null)
+                        {
+                            using (previous)
+                            {
+                                if (!previous.WaitForExit(60000))
+                                    throw new Exception("The game did not close. Update cancelled.");
+                            }
+                        }
+                    }
+                }
+                ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
+                Application.EnableVisualStyles();
+                Application.SetCompatibleTextRenderingDefault(false);
+                Application.Run(new LauncherWindow());
+            }
+            catch (Exception error) { MessageBox.Show(error.Message, "Pokemon Idle"); }
         }
     }
 
@@ -92,7 +99,7 @@ internal static class Updater
         Dictionary<string, object> release,
         string name)
     {
-        object[] assets = (object[])release["assets"];
+        var assets = (System.Collections.IEnumerable)release["assets"];
 
         foreach (object item in assets)
         {
@@ -181,6 +188,7 @@ internal static class Updater
     private static void BackupBeforeUpdate()
         {
             if (!GameExists()) return;
+            receipt = Path.Combine(Updates, "backup-" + Guid.NewGuid().ToString("N") + ".json");
 
             if (Process.GetProcessesByName("PokemonIdle").Length > 0)
                 throw new Exception(
@@ -189,15 +197,16 @@ internal static class Updater
             string executable = Path.Combine(
                 Game, "PokemonIdle.exe");
 
-            using (Process process = Process.Start(
-                new ProcessStartInfo
+            var start = new ProcessStartInfo
                 {
                     FileName = executable,
                     Arguments = "--backup-before-update",
                     WorkingDirectory = Game,
                     UseShellExecute = false,
                     CreateNoWindow = true
-                }))
+                };
+            start.EnvironmentVariables["POKEMON_IDLE_BACKUP_RECEIPT"] = receipt;
+            using (Process process = Process.Start(start))
             {
                 if (process == null)
                     throw new Exception(
@@ -212,7 +221,7 @@ internal static class Updater
                         "Save backup timed out.");
                 }
 
-                if (process.ExitCode != 0)
+                if (process.ExitCode != 0 || !File.Exists(receipt))
                     throw new Exception(
                         "Save backup failed. Update cancelled.");
             }
@@ -285,6 +294,12 @@ internal static class Updater
     private static async Task Update(
         LauncherWindow window)
     {
+        if (File.Exists(PendingRecovery))
+        {
+            unsafeToStart = true;
+            throw new Exception("An interrupted update requires manual recovery. See " + PendingRecovery);
+        }
+
         // Recover from an interrupted directory swap.
         if (!Directory.Exists(Game) &&
             Directory.Exists(Rollback))
@@ -293,6 +308,11 @@ internal static class Updater
         }
 
         Directory.CreateDirectory(Updates);
+        if (File.Exists(PendingRecovery))
+        {
+            unsafeToStart = true;
+            throw new Exception("An interrupted update requires manual recovery. See " + PendingRecovery);
+        }
 
         window.SetStatus(
             "VERIFICANDO ATUALIZACOES...", 10);
@@ -317,7 +337,7 @@ internal static class Updater
                 return;
             }
 
-            if (GameExists())
+            if (GameExists() && !String.Equals(approvedTag, release["tag_name"].ToString(), StringComparison.Ordinal))
                 {
                     DialogResult decision = MessageBox.Show(
                         window,
@@ -382,8 +402,12 @@ internal static class Updater
                 window.SetStatus(
                     "INSTALLING UPDATE...", 90);
 
+                hadPrevious = GameExists();
+                File.WriteAllText(PendingRecovery, receipt ?? "First installation");
+                unsafeToStart = true;
                 await Task.Run(() =>
                     Install(archive, latest));
+                installedUpdate = true;
 
                 window.SetStatus(
                     "ATUALIZACAO CONCLUIDA", 100);
@@ -393,6 +417,90 @@ internal static class Updater
                 if (File.Exists(archive)) File.Delete(archive);
                 if (File.Exists(checksum)) File.Delete(checksum);
             }
+        }
+    }
+
+    private static bool AnyGameRunning()
+    {
+        Process[] processes = Process.GetProcessesByName("PokemonIdle");
+        try { return processes.Length > 0; }
+        finally { foreach (Process process in processes) process.Dispose(); }
+    }
+
+    private static void RecoverAfterFailedStart()
+    {
+        if (!hadPrevious || !Directory.Exists(Rollback))
+            throw new Exception("No previous installation is available.");
+        if (AnyGameRunning())
+            throw new Exception("The game is still running. Close it before recovery.");
+        if (String.IsNullOrEmpty(receipt) || !File.Exists(receipt))
+            throw new Exception("The save backup receipt is missing.");
+
+        var data = Json.Deserialize<Dictionary<string, object>>(File.ReadAllText(receipt));
+        if (!data.ContainsKey("snapshot") || data["snapshot"] == null)
+            throw new Exception("No previous save exists. Manual recovery is required.");
+
+        string failed = Path.Combine(Root, "failed-game-" + Guid.NewGuid().ToString("N"));
+        Directory.Move(Game, failed);
+        Directory.Move(Rollback, Game);
+
+        var start = new ProcessStartInfo {
+            FileName = Path.Combine(Game, "PokemonIdle.exe"),
+            Arguments = "--restore-update-backup",
+            WorkingDirectory = Game,
+            UseShellExecute = false,
+            CreateNoWindow = true
+        };
+        start.EnvironmentVariables["POKEMON_IDLE_BACKUP_RECEIPT"] = receipt;
+        using (Process process = Process.Start(start))
+        {
+            if (process == null || !process.WaitForExit(60000) || process.ExitCode != 0)
+                throw new Exception("Save restoration failed. Do not launch the game. Backup: " + receipt);
+        }
+        File.Delete(PendingRecovery);
+    }
+
+    private static readonly string PendingRecovery = Path.Combine(Root, "update-pending.txt");
+
+    private static void StartAndValidate()
+    {
+        string statusFile = Path.Combine(Updates, "startup-" + Guid.NewGuid().ToString("N") + ".txt");
+        var start = new ProcessStartInfo {
+            FileName = Path.Combine(Game, "PokemonIdle.exe"),
+            WorkingDirectory = Game,
+            UseShellExecute = false
+        };
+        start.EnvironmentVariables["POKEMON_IDLE_LAUNCH_STATUS"] = statusFile;
+        start.EnvironmentVariables["POKEMON_IDLE_UPDATE_PROBE"] = "1";
+        using (Process process = Process.Start(start))
+        {
+            if (process == null) throw new Exception("Unable to start updated game.");
+            DateTime deadline = DateTime.UtcNow.AddSeconds(90);
+            while (DateTime.UtcNow < deadline)
+            {
+                if (process.HasExited) throw new Exception("Updated game exited during startup.");
+                if (File.Exists(statusFile))
+                {
+                    string status = "";
+                    try { status = File.ReadAllText(statusFile).Trim(); }
+                    catch (IOException) { }
+                    if (status == "shown")
+                    {
+                        if (process.WaitForExit(1500))
+                            throw new Exception("Updated game closed during startup.");
+                        File.Delete(PendingRecovery);
+                        return;
+                    }
+                    if (status.StartsWith("error:", StringComparison.Ordinal))
+                    {
+                        process.WaitForExit(10000);
+                        throw new Exception(status.Substring(6));
+                    }
+                }
+                Thread.Sleep(150);
+            }
+            // Never force-kill a process that may be writing to SQLite.
+            throw new Exception("Startup confirmation timed out. Close the game before manual recovery.");
         }
     }
 
@@ -416,6 +524,7 @@ internal static class Updater
     {
         private readonly Label status;
         private readonly ProgressBar progress;
+        private bool running;
 
         public LauncherWindow()
         {
@@ -484,15 +593,22 @@ internal static class Updater
                 Math.Max(0, Math.Min(100, percent));
         }
 
+        protected override void OnFormClosing(FormClosingEventArgs args)
+        {
+            if (running) args.Cancel = true;
+            base.OnFormClosing(args);
+        }
+
         private async void Run(object sender, EventArgs args)
         {
+            running = true;
             try
             {
                 await Updater.Update(this);
             }
             catch (Exception error)
             {
-                if (!GameExists())
+                if (!GameExists() || unsafeToStart)
                 {
                     MessageBox.Show(
                         error.Message,
@@ -500,6 +616,7 @@ internal static class Updater
                         MessageBoxButtons.OK,
                         MessageBoxIcon.Error);
 
+                    running = false;
                     Close();
                     return;
                 }
@@ -519,13 +636,29 @@ internal static class Updater
 
                 await Task.Delay(300);
 
-                StartGame();
+                if (installedUpdate)
+                {
+                    SetStatus("VERIFYING GAME STARTUP...", 95);
+                    try
+                    {
+                        await Task.Run(() => StartAndValidate());
+                    }
+                    catch (Exception startupError)
+                    {
+                        SetStatus("RECOVERING PREVIOUS VERSION...", 95);
+                        await Task.Run(() => RecoverAfterFailedStart());
+                        MessageBox.Show("Update failed. Previous game and save restored.\\n" + startupError.Message);
+                        StartGame();
+                    }
+                }
+                else StartGame();
             }
             catch (Exception error)
             {
-                MessageBox.Show(error.Message);
+                MessageBox.Show(error.Message + "\\nIf an update is pending, keep the backup and do not start the game manually.");
             }
 
+            running = false;
             Close();
         }
     }

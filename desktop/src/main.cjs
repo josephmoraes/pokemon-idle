@@ -4,7 +4,7 @@ const { existsSync } = require('node:fs')
 const { spawn } = require('node:child_process')
 const { pathToFileURL } = require('node:url')
 const { randomBytes } = require('node:crypto')
-const { writeFile } = require('node:fs/promises')
+const { writeFile, readFile } = require('node:fs/promises')
 const { checkedPreferences, loadPreferences, savePreferences, visibleBounds } = require('./preferences.cjs')
 const {
   applyRestore,
@@ -339,7 +339,7 @@ if (process.env.POKEMON_IDLE_USER_DATA) {
 }
 
 if (!app.requestSingleInstanceLock()) {
-  if (process.argv.includes('--backup-before-update')) app.exit(1)
+  if (process.argv.includes('--backup-before-update') || process.argv.includes('--restore-update-backup')) app.exit(1)
   else app.quit()
 }
 else {
@@ -401,7 +401,20 @@ else {
       : process.env.POKEMON_IDLE_DATABASE || join(__dirname, '..', '..', 'database', 'pokemon-idle.db')
     if (app.isPackaged) {
       if (process.argv.includes('--backup-before-update')) {
-        await createUpdateBackup(saveFile, migrations)
+        const snapshot = await createUpdateBackup(saveFile, migrations)
+        const receipt = process.env.POKEMON_IDLE_BACKUP_RECEIPT
+        if (receipt) await writeFile(receipt, JSON.stringify({ snapshot }), { flag: 'wx' })
+        app.exit(0)
+        return
+      }
+
+      if (process.argv.includes('--restore-update-backup')) {
+        const receipt = process.env.POKEMON_IDLE_BACKUP_RECEIPT
+        if (!receipt) throw new Error('Missing update backup receipt.')
+        const { snapshot } = JSON.parse(await readFile(receipt, 'utf8'))
+        if (typeof snapshot !== 'string') throw new Error('No previous save to restore.')
+        await stageRestore(snapshot, saveFile, migrations)
+        await applyRestore(saveFile, migrations)
         app.exit(0)
         return
       }
@@ -412,9 +425,15 @@ else {
     registerIpc()
     ready = true
     openWindow('main')
-  }).catch(error => {
-    if (process.argv.includes('--backup-before-update')) {
+  }).catch(async error => {
+    if (process.argv.includes('--backup-before-update') || process.argv.includes('--restore-update-backup')) {
       console.error('Update backup failed:', error.message)
+      app.exit(1)
+      return
+    }
+    if (process.env.POKEMON_IDLE_UPDATE_PROBE === '1') {
+      const statusFile = process.env.POKEMON_IDLE_LAUNCH_STATUS
+      if (statusFile) await writeFile(statusFile, 'error:' + error.message).catch(() => {})
       app.exit(1)
       return
     }
