@@ -1,0 +1,74 @@
+@font-face {
+  font-family: 'Press Start 2P';
+  src: url('assets/PressStart2P-Regular.ttf') format('truetype');
+  font-display: swap;
+}
+:root {
+  color-scheme: dark;
+  font: 15px/1.5 'Segoe UI', sans-serif;
+  background: #080f20;
+  color: #eef3ff;
+  --panel: #111d34;
+  --muted: #b3c1d9;
+  --border: #2b3a57;
+  --red: #ff4e61;
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+header { border-bottom: 1px solid var(--border); background: #0d172b; }
+nav, main { max-width: 1080px; margin: auto; padding-inline: clamp(16px, 4vw, 42px); }
+nav { display: flex; gap: 22px; }
+nav button {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  border-bottom: 3px solid transparent;
+  padding: 14px 4px 11px;
+  color: var(--muted);
+}
+nav button[aria-current] { border-bottom-color: var(--red); color: #fff; }
+nav span { padding-right: 4px; color: var(--red); font-size: 19px; }
+main { padding-block: 24px; }
+.hero {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: clamp(228px, 48vh, 470px);
+  padding: 24px clamp(24px, 5vw, 58px);
+  border: 1px solid var(--border);
+  border-radius: 14px 14px 0 0;
+  background: linear-gradient(90deg, rgba(8,15,32,.93), rgba(8,15,32,.62) 43%, transparent 83%),
+    #111d34 url('assets/banner.webp') center / cover no-repeat;
+}
+.hero p { margin: 0 0 18px; color: #ffa9b2; font-weight: 700; letter-spacing: .22em; }
+h1 { font-family: 'Press Start 2P', monospace; font-size: clamp(20px, 4.5vw, 43px); line-height: 1.45; margin: 0; }
+.hero h1 { text-shadow: 4px 4px #080f20; }
+.controls { padding: 20px; background: var(--panel); border: 1px solid var(--border); border-top: 0; border-radius: 0 0 14px 14px; }
+.primary { display: flex; align-items: center; gap: 20px; }
+.activity { flex: 1; min-width: 0; }
+.status-line, .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.status-line { justify-content: space-between; }
+#status { overflow-wrap: anywhere; }
+#version, #notes-status { color: var(--muted); }
+progress { display: block; width: 100%; height: 8px; margin-top: 8px; accent-color: var(--red); }
+.actions { margin-top: 16px; }
+button {
+  font: inherit;
+  font-weight: 650;
+  color: inherit;
+  background: #172642;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 8px 14px;
+  cursor: pointer;
+}
+button:hover:enabled { filter: brightness(1.22); }
+button:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+button:disabled { opacity: .52; cursor: default; }
+.play { border: 0; background: var(--red); color: #080f20; min-width: 126px; padding: 12px 18px; font-size: 19px; }
+.play span { margin-right: 7px; font-size: 14px; }
+#notes h1 { font-size: clamp(18px, 3.5vw, 28px); margin-block: 12px; }
+article { margin-block: 14px; padding: 16px 20px; background: var(--panel); border: 1px solid var(--border); border-radius: 10px; }
+article h2 { margin: 0; font-size: 18px; overflow-wrap: anywhere; }
+article p { margin-bottom: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+progress[hidden] { display: none; }

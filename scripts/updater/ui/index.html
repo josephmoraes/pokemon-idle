@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>Pokémon Idle Launcher</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="launcher.js" defer></script>
+</head>
+<body>
+  <header>
+    <nav aria-label="Launcher">
+      <button type="button" data-page="home" aria-current="page"><span aria-hidden="true">⌂</span> Home</button>
+      <button type="button" data-page="notes"><span aria-hidden="true">▤</span> Patch Notes</button>
+    </nav>
+  </header>
+  <main>
+    <section id="home" aria-label="Home">
+      <div class="hero">
+        <p>KANTO REGION</p>
+        <h1>Pokémon<br>Idle</h1>
+      </div>
+      <section class="controls" aria-label="Installation">
+        <div class="primary">
+          <button id="play" class="play" disabled><span aria-hidden="true">▶</span> Play</button>
+          <div class="activity">
+            <div class="status-line">
+              <span id="status" role="status">Starting launcher…</span>
+              <span id="version"></span>
+            </div>
+            <progress id="progress" aria-label="Update progress"></progress>
+          </div>
+        </div>
+        <div class="actions">
+          <button id="check" disabled>Check for Updates</button>
+          <button id="verify" disabled>Verify Files</button>
+          <button id="saves" disabled>Saves</button>
+        </div>
+      </section>
+    </section>
+    <section id="notes" hidden aria-labelledby="notes-title">
+      <h1 id="notes-title">Patch Notes</h1>
+      <p id="notes-status" role="status">Loading release notes…</p>
+      <div id="releases"></div>
+      <button id="github">View GitHub Releases ↗</button>
+    </section>
+  </main>
+</body>
+</html>
