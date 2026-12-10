@@ -420,7 +420,15 @@ else {
       }
 
       await applyRestore(saveFile, migrations)
-      await embeddedServer()
+     await embeddedServer()
+
+      if (
+        process.env.POKEMON_IDLE_USER_DATA &&
+        process.env.POKEMON_IDLE_SIMULATE_UPDATE_FAILURE === '1' &&
+        process.env.POKEMON_IDLE_LAUNCH_STATUS
+      ) {
+        throw new Error('Simulated update startup failure.')
+      }
     }
     registerIpc()
     ready = true

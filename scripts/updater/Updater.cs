@@ -23,6 +23,7 @@ internal static class Updater
     private static bool installedUpdate;
     private static bool hadPrevious;
     private static bool unsafeToStart;
+    private static string testArchive;
 
     [STAThread]
     private static void Main(string[] args)
@@ -35,7 +36,10 @@ internal static class Updater
             {
                 for (int i = 0; i < args.Length; i++)
                 {
-                    if (args[i] == "--approved-tag" && i + 1 < args.Length)
+                    if (args[i] == "--test-update" && i + 1 < args.Length)
+                        testArchive = Path.GetFullPath(args[++i]);
+
+                    else if (args[i] == "--approved-tag" && i + 1 < args.Length)
                         approvedTag = args[++i];
                     else if (args[i] == "--wait-pid" && i + 1 < args.Length)
                     {
@@ -291,6 +295,60 @@ internal static class Updater
         }
     }
 
+    private static async Task TestUpdate(LauncherWindow window)
+    {
+        string profile = Environment.GetEnvironmentVariable(
+            "POKEMON_IDLE_USER_DATA");
+
+        string temp = Path.GetFullPath(Path.GetTempPath())
+            .TrimEnd(Path.DirectorySeparatorChar)
+            + Path.DirectorySeparatorChar;
+
+        if (String.IsNullOrEmpty(profile) ||
+            !Path.GetFullPath(profile).StartsWith(
+                temp, StringComparison.OrdinalIgnoreCase) ||
+            !Path.GetFullPath(Root).StartsWith(
+                temp, StringComparison.OrdinalIgnoreCase))
+        {
+            unsafeToStart = true;
+            throw new Exception(
+                "Test mode requires an isolated temporary installation and profile.");
+        }
+
+        if (!GameExists() ||
+            !File.Exists(Path.Combine(profile, "saves", "pokemon-idle.db")))
+        {
+            unsafeToStart = true;
+            throw new Exception("Test game or save not found.");
+        }
+
+        if (!File.Exists(testArchive))
+            throw new Exception("Test package not found.");
+
+        Directory.CreateDirectory(Updates);
+
+        window.SetStatus("VERIFYING TEST PACKAGE...", 40);
+
+        await Task.Run(() =>
+            VerifyChecksum(testArchive, testArchive + ".sha256"));
+
+        window.SetStatus("BACKING UP TEST SAVE...", 60);
+
+        await Task.Run(() => BackupBeforeUpdate());
+
+        hadPrevious = true;
+
+        File.WriteAllText(PendingRecovery, receipt);
+        unsafeToStart = true;
+
+        window.SetStatus("INSTALLING TEST UPDATE...", 85);
+
+        await Task.Run(() =>
+            Install(testArchive, new Version("1.0.5")));
+
+        installedUpdate = true;
+    }
+
     private static async Task Update(
         LauncherWindow window)
     {
@@ -316,6 +374,12 @@ internal static class Updater
 
         window.SetStatus(
             "VERIFICANDO ATUALIZACOES...", 10);
+
+        if (!String.IsNullOrEmpty(testArchive))
+        {
+            await TestUpdate(window);
+            return;
+        }
 
         Version installed = InstalledVersion();
 
@@ -646,8 +710,11 @@ internal static class Updater
                     catch (Exception startupError)
                     {
                         SetStatus("RECOVERING PREVIOUS VERSION...", 95);
-                        await Task.Run(() => RecoverAfterFailedStart());
-                        MessageBox.Show("Update failed. Previous game and save restored.\\n" + startupError.Message);
+
+                        RecoverAfterFailedStart();
+
+                        MessageBox.Show("Update failed. Previous game and save restored.\n" + startupError.Message);
+
                         StartGame();
                     }
                 }
