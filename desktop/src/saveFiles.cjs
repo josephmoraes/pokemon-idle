@@ -44,6 +44,8 @@ async function stageRestore(source, save, migrations) {
     renameSync(pending, destination)
   } finally {
     rmSync(pending, { force: true })
+    rmSync(pending + '-shm', { force: true })
+    rmSync(pending + '-wal', { force: true })
   }
 }
 
