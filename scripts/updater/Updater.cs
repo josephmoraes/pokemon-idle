@@ -114,7 +114,7 @@ internal static partial class Updater
         }
 
         throw new Exception(
-            "Arquivo ausente na release: " + name);
+            "Release asset is missing: " + name);
     }
 
     private static void VerifyChecksum(
@@ -137,7 +137,7 @@ internal static partial class Updater
                 StringComparison.OrdinalIgnoreCase))
             {
                 throw new Exception(
-                    "Falha na verificacao SHA256.");
+                    "The archive SHA-256 checksum did not match.");
             }
         }
     }
@@ -178,7 +178,7 @@ internal static partial class Updater
                     || relative.Contains(":"))
                 {
                     throw new Exception(
-                        "Caminho invalido no pacote.");
+                        "The archive contains an invalid file path.");
                 }
 
                 Directory.CreateDirectory(
