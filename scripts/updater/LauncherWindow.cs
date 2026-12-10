@@ -27,8 +27,8 @@ internal static partial class Updater
         public LauncherWindow()
         {
             Text = "Pokémon Idle Launcher";
-            ClientSize = new System.Drawing.Size(940, 610);
-            MinimumSize = new System.Drawing.Size(600, 525);
+            ClientSize = new System.Drawing.Size(940, 520);
+            MinimumSize = new System.Drawing.Size(600, 490);
             StartPosition = FormStartPosition.CenterScreen;
             BackColor = System.Drawing.Color.FromArgb(8, 15, 32);
             EnsureRuntime();

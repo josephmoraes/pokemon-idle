@@ -16,7 +16,7 @@
 * { box-sizing: border-box; }
 body { margin: 0; }
 header { border-bottom: 1px solid var(--border); background: #0d172b; }
-nav, main { max-width: 1080px; margin: auto; padding-inline: clamp(16px, 4vw, 42px); }
+nav, main { max-width: 1080px; margin: auto; padding-inline: clamp(16px, 3vw, 28px); }
 nav { display: flex; gap: 22px; }
 nav button {
   background: transparent;
@@ -28,12 +28,12 @@ nav button {
 }
 nav button[aria-current] { border-bottom-color: var(--red); color: #fff; }
 nav span { padding-right: 4px; color: var(--red); font-size: 19px; }
-main { padding-block: 24px; }
+main { padding-block: 16px; }
 .hero {
   display: flex;
   flex-direction: column;
   justify-content: center;
-  min-height: clamp(228px, 48vh, 470px);
+  min-height: clamp(210px, calc(100dvh - 240px), 620px);
   padding: 24px clamp(24px, 5vw, 58px);
   border: 1px solid var(--border);
   border-radius: 14px 14px 0 0;
