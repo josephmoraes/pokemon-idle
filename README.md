@@ -1,44 +1,194 @@
+
 # Pokémon Idle
 
-RPG idle para Windows inspirado em Kanto. Explore rotas, capture Pokémon, monte sua equipe e avance pelos ginásios e pela Liga Índigo.
+![Version](https://img.shields.io/badge/version-1.0.6-red)
+![Platform](https://img.shields.io/badge/platform-Windows%20x64-blue)
+![Status](https://img.shields.io/badge/status-In%20Development-orange)
 
-## Jogar no Windows x64
+RPG idle para Windows inspirado na região de Kanto.
+Explore rotas, capture Pokémon, fortaleça sua equipe,
+desafie os líderes de ginásio e avance pela Liga Índigo.
 
-- **Versão pronta (v1.0.2)** — baixe o [autoextraível](downloads/PokemonIdle-1.0.2-ExtrairAqui-x64.exe), coloque-o numa pasta própria e execute. Ele extrai o jogo nessa pasta e cria o atalho **Pokémon Idle** na Área de Trabalho. Você pode jogar sem instalar Node.js.
-- **Código do repositório** — instale o [Node.js](https://nodejs.org/) com npm (24 ou 26), baixe ou clone o repositório e abra **Iniciar Pokemon Idle.exe** na pasta principal. A primeira abertura usa internet para instalar as dependências. Mantenha a janela de comandos aberta enquanto joga.
+## Funcionalidades
 
-O autoextraível usa [Git LFS](https://git-lfs.com/) por causa do tamanho. Se o ZIP do código trouxer apenas um arquivo pequeno no lugar do autoextraível, baixe-o pela página do arquivo no GitHub ou use `git lfs pull` em um clone com Git LFS.
+- 151 Pokémon da primeira geração.
+- Batalhas automáticas em tempo real.
+- Exploração e progressão pelas rotas de Kanto.
+- Captura, treinamento e evolução de Pokémon.
+- Pokémon Center e Poké Mart.
+- Modo Adventure, Career e Training.
+- Interface Compact e Extended.
+- Gerenciamento de equipes e armazenamento.
+- Launcher com sistema de atualizações.
+- Backup e recuperação de saves.
 
-O launcher de atualização para Windows x64 é distribuído como `PokemonIdleLauncher-win-x64.zip` nos artefatos do GitHub Actions e no pacote de uma release. Extraia todo o conteúdo para a pasta do launcher e abra `PokemonIdleLauncher.exe`. Ao migrar de um launcher anterior, extraia na mesma pasta, ao lado da subpasta `game`. Assim, o atalho e a atualização em **Settings** continuam apontando para o mesmo executável.
+## Download
 
-O ZIP traz os arquivos da interface, as DLLs x64 do WebView2 e o instalador Evergreen da Microsoft. Se o Runtime estiver ausente, o launcher pode instalar a dependência com acesso à internet. A instalação e as atualizações do jogo usam os pacotes publicados em GitHub Releases. Uma instalação existente pode ser aberta offline pelo botão **Play**. **Patch Notes** usa as notas salvas em cache ou as notas incluídas com o launcher quando o GitHub está indisponível.
+Acesse a página de versões oficiais:
 
-Para iniciar pelo terminal, na pasta principal:
+[GitHub Releases](https://github.com/josephmoraes/pokemon-idle/releases)
+
+### Instalação
+
+1. Baixe `PokemonIdleLauncher-win-x64.zip`.
+2. Extraia todos os arquivos em uma pasta dedicada.
+3. Execute `PokemonIdleLauncher.exe`.
+4. Aguarde a instalação do jogo pelo launcher.
+5. Clique em Play para iniciar sua aventura.
+
+Não é necessário instalar Node.js, Git ou VS Code.
+
+### Requisitos
+
+- Windows x64.
+- Microsoft Edge WebView2 Runtime.
+- Conexão com a internet para a primeira instalação
+  e para baixar atualizações.
+
+O launcher inclui o instalador do WebView2 Runtime,
+caso essa dependência não esteja disponível.
+
+Após a instalação, o jogo pode ser executado offline.
+
+## Launcher
+
+O launcher oferece:
+
+- Página inicial do jogo.
+- Histórico de atualizações em Patch Notes.
+- Verificação de novas versões.
+- Download e instalação de atualizações.
+- Verificação de integridade dos pacotes.
+- Backup antes das atualizações.
+- Recuperação da versão anterior em caso de falha.
+- Acesso aos arquivos de save.
+
+As atualizações são opcionais.
+
+Também é possível verificar novas versões dentro
+do jogo em Settings > Game & Updates.
+
+## Saves e backups
+
+O progresso é armazenado separadamente dos
+arquivos de instalação do jogo.
+
+O sistema possui:
+
+- Salvamento automático.
+- Backups periódicos.
+- Backup antes de atualizações.
+- Exportação e restauração de saves.
+- Proteção contra versões incompatíveis.
+- Rollback em caso de falha de inicialização.
+
+Para exportar ou restaurar um save, acesse:
+
+Settings > Save backups
+
+É recomendado manter uma cópia externa do seu
+progresso antes de instalar novas versões.
+
+## Desenvolvimento
+
+### Tecnologias
+
+- React
+- TypeScript
+- Vite
+- Node.js
+- Express
+- SQLite
+- Electron
+- C#
+- WebView2
+- HTML, CSS e JavaScript
+- GitHub Actions
+
+### Configuração
+
+Requisitos:
+
+- Node.js 24 ou 26.
+- npm.
+- Git.
+
+Clone o repositório:
+
+```powershell
+git clone https://github.com/josephmoraes/pokemon-idle.git
+cd pokemon-idle
+```
+
+Instale as dependências:
 
 ```powershell
 npm ci
+```
+
+Inicie o ambiente de desenvolvimento:
+
+```powershell
 npm run dev
 ```
 
-## Saves
+Também é possível utilizar o executável
+`Iniciar Pokemon Idle.exe` na raiz do projeto.
 
-A primeira abertura pede o nome do treinador e a escolha do Pokémon inicial. A versão pronta guarda seu progresso em `%APPDATA%\Pokémon Idle\saves`. O jogo iniciado pelo repositório usa `database/pokemon-idle.db`. Em **Settings → Save backups** você pode exportar uma cópia do seu progresso.
+### Branches
 
-## Testes e empacotamento
+| Branch | Finalidade |
+| --- | --- |
+| main | Versões estáveis |
+| develop | Desenvolvimento |
+| feature/* | Funcionalidades experimentais |
 
-Execute `npm test` para rodar os testes. Para recompilar o inicializador no Windows, rode `./scripts/build-launcher.ps1`.
-
-Para gerar o ZIP do launcher de atualização com as dependências no Windows:
-
-```powershell
-./scripts/build-updater.ps1 -OutputPath build/launcher/PokemonIdleLauncher.exe -ArchivePath release/PokemonIdleLauncher-win-x64.zip
-```
-
-O comando `npm run release:windows` gera o ZIP local em `release/`. Para incorporar o ícone de Pokébola no executável do jogo, informe o caminho do [rcedit x64](https://github.com/electron/rcedit/releases/tag/v2.0.0) como terceiro argumento após `--`:
+### Testes
 
 ```powershell
-npm run release:windows -- release build C:\Tools\rcedit-x64.exe
-./scripts/package-installer.ps1 -PackagePath release/PokemonIdle-1.0.2-win-x64.zip -OutputPath release/PokemonIdle-1.0.2-ExtrairAqui-x64.exe
+npm test
+npm run validate:data
 ```
 
-Os sprites de batalha são da coleção [PokéAPI/sprites](https://github.com/PokeAPI/sprites). O crédito e o aviso de direitos autorais acompanham os arquivos no repositório.
+### Empacotamento do jogo
+
+```powershell
+npm run release:windows
+```
+
+### Empacotamento do launcher
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/build-updater.ps1 -OutputPath build/launcher/PokemonIdleLauncher.exe -ArchivePath release/PokemonIdleLauncher-win-x64.zip
+```
+
+Os pacotes são disponibilizados na pasta `release/`.
+
+O GitHub Actions é responsável pela compilação,
+validação e preparação das versões oficiais.
+
+## Roadmap
+
+- [x] Sistema de batalhas.
+- [x] Exploração de Kanto.
+- [x] Captura e evolução.
+- [x] Modo Career.
+- [x] Sistema de saves.
+- [x] Launcher de atualização.
+- [x] Backup e rollback.
+- [ ] Balanceamento contínuo.
+- [ ] Novas funcionalidades de gameplay.
+- [ ] Melhorias na progressão.
+
+## Créditos
+
+Os sprites de batalha são provenientes da coleção:
+
+[PokéAPI/sprites](https://github.com/PokeAPI/sprites)
+
+Pokémon Idle é um projeto de fã, não oficial e
+sem afiliação com Nintendo, Game Freak, Creatures
+ou The Pokémon Company.
+
+Pokémon e seus respectivos personagens pertencem
+aos seus respectivos detentores de direitos.
