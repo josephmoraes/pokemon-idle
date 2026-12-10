@@ -10,7 +10,7 @@ using System.Threading.Tasks;
 using System.Windows.Forms;
 using System.Web.Script.Serialization;
 
-internal static class Updater
+internal static partial class Updater
 {
     private const string ApiUrl = "https://api.github.com/repos/josephmoraes/pokemon-idle/releases/latest";
     private static readonly string Root = AppDomain.CurrentDomain.BaseDirectory;
@@ -88,7 +88,7 @@ internal static class Updater
 
     private static WebClient Client()
     {
-        WebClient client = new WebClient();
+        WebClient client = new WebClient { Encoding = System.Text.Encoding.UTF8 };
 
         client.Headers.Add(
             "User-Agent", "PokemonIdleLauncher");
@@ -255,17 +255,17 @@ internal static class Updater
 
             if (!File.Exists(executable) ||
                 !File.Exists(manifest))
-                throw new Exception("Pacote incompleto.");
+                throw new Exception("The game package is incomplete.");
 
             var data = Json.Deserialize<Dictionary<string, object>>(
                 File.ReadAllText(manifest));
 
             if (new Version(data["version"].ToString()) != version)
-                throw new Exception("Versao do pacote incorreta.");
+                throw new Exception("The package version does not match the release.");
 
             if (Process.GetProcessesByName("PokemonIdle").Length > 0)
                 throw new Exception(
-                    "Feche o jogo antes de atualizar.");
+                    "Close the game before updating.");
 
             if (Directory.Exists(Game))
             {
@@ -327,12 +327,12 @@ internal static class Updater
 
         Directory.CreateDirectory(Updates);
 
-        window.SetStatus("VERIFYING TEST PACKAGE...", 40);
+        window.SetStatus("Verifying test package…", -1);
 
         await Task.Run(() =>
             VerifyChecksum(testArchive, testArchive + ".sha256"));
 
-        window.SetStatus("BACKING UP TEST SAVE...", 60);
+        window.SetStatus("Backing up test save…", -1);
 
         await Task.Run(() => BackupBeforeUpdate());
 
@@ -341,7 +341,7 @@ internal static class Updater
         File.WriteAllText(PendingRecovery, receipt);
         unsafeToStart = true;
 
-        window.SetStatus("INSTALLING TEST UPDATE...", 85);
+        window.SetStatus("Installing test update…", -1);
 
         await Task.Run(() =>
             Install(testArchive, new Version("1.0.5")));
@@ -373,7 +373,7 @@ internal static class Updater
         }
 
         window.SetStatus(
-            "VERIFICANDO ATUALIZACOES...", 10);
+            "Checking for updates…", -1);
 
         if (!String.IsNullOrEmpty(testArchive))
         {
@@ -397,7 +397,7 @@ internal static class Updater
 
             if (GameExists() && latest <= installed)
             {
-                window.SetStatus("JOGO ATUALIZADO", 100);
+                window.SetStatus("The installed version is up to date.", 100);
                 return;
             }
 
@@ -416,7 +416,7 @@ internal static class Updater
 
                     if (decision != DialogResult.Yes)
                     {
-                        window.SetStatus("STARTING GAME...", 100);
+                        window.SetStatus("Update skipped. You can play the installed version.", 100);
                         return;
                     }
                 }
@@ -433,13 +433,13 @@ internal static class Updater
             try
             {
                 window.SetStatus(
-                    "BAIXANDO ATUALIZACAO...", 15);
+                    "Downloading update…", -1);
 
                 client.DownloadProgressChanged += (sender, e) =>
                 {
                     window.SetStatus(
-                        "BAIXANDO ATUALIZACAO...",
-                        15 + (e.ProgressPercentage * 60 / 100));
+                        "Downloading update…",
+                        e.TotalBytesToReceive > 0 ? e.ProgressPercentage : -1);
                 };
 
                 await client.DownloadFileTaskAsync(
@@ -452,19 +452,19 @@ internal static class Updater
                 }
 
                 window.SetStatus(
-                    "VERIFICANDO ARQUIVOS...", 80);
+                    "Verifying the downloaded archive…", -1);
 
                 await Task.Run(() =>
                     VerifyChecksum(archive, checksum));
 
                 window.SetStatus(
-                    "BACKING UP SAVE...", 85);
+                    "Backing up save…", -1);
 
                 await Task.Run(() =>
                     BackupBeforeUpdate());
 
                 window.SetStatus(
-                    "INSTALLING UPDATE...", 90);
+                    "Installing update…", -1);
 
                 hadPrevious = GameExists();
                 File.WriteAllText(PendingRecovery, receipt ?? "First installation");
@@ -474,7 +474,7 @@ internal static class Updater
                 installedUpdate = true;
 
                 window.SetStatus(
-                    "ATUALIZACAO CONCLUIDA", 100);
+                    "Update installed.", 100);
             }
             finally
             {
@@ -574,7 +574,7 @@ internal static class Updater
             Game, "PokemonIdle.exe");
 
         if (!File.Exists(executable))
-            throw new Exception("Jogo nao instalado.");
+            throw new Exception("Game is not installed.");
 
         Process.Start(new ProcessStartInfo
         {
@@ -584,149 +584,4 @@ internal static class Updater
         });
     }
 
-    private sealed class LauncherWindow : Form
-    {
-        private readonly Label status;
-        private readonly ProgressBar progress;
-        private bool running;
-
-        public LauncherWindow()
-        {
-            Text = "Pokemon Idle Launcher";
-            Width = 520;
-            Height = 240;
-
-            StartPosition =
-                FormStartPosition.CenterScreen;
-
-            FormBorderStyle =
-                FormBorderStyle.FixedDialog;
-
-            MaximizeBox = false;
-
-            BackColor =
-                System.Drawing.Color.FromArgb(10, 16, 40);
-
-            Label title = new Label
-            {
-                Text = "POKEMON IDLE",
-                ForeColor = System.Drawing.Color.Gold,
-                Font = new System.Drawing.Font(
-                    "Consolas", 25,
-                    System.Drawing.FontStyle.Bold),
-                TextAlign =
-                    System.Drawing.ContentAlignment.MiddleCenter,
-                Left = 20,
-                Top = 25,
-                Width = 460,
-                Height = 60
-            };
-
-            status = new Label
-            {
-                Text = "INICIANDO...",
-                ForeColor = System.Drawing.Color.White,
-                TextAlign =
-                    System.Drawing.ContentAlignment.MiddleCenter,
-                Left = 20,
-                Top = 100,
-                Width = 460,
-                Height = 30
-            };
-
-            progress = new ProgressBar
-            {
-                Left = 30,
-                Top = 145,
-                Width = 440,
-                Height = 24,
-                Maximum = 100
-            };
-
-            Controls.Add(title);
-            Controls.Add(status);
-            Controls.Add(progress);
-
-            Shown += Run;
-        }
-
-        public void SetStatus(string text, int percent)
-        {
-            status.Text = text;
-            progress.Value =
-                Math.Max(0, Math.Min(100, percent));
-        }
-
-        protected override void OnFormClosing(FormClosingEventArgs args)
-        {
-            if (running) args.Cancel = true;
-            base.OnFormClosing(args);
-        }
-
-        private async void Run(object sender, EventArgs args)
-        {
-            running = true;
-            try
-            {
-                await Updater.Update(this);
-            }
-            catch (Exception error)
-            {
-                if (!GameExists() || unsafeToStart)
-                {
-                    MessageBox.Show(
-                        error.Message,
-                        "Pokemon Idle",
-                        MessageBoxButtons.OK,
-                        MessageBoxIcon.Error);
-
-                    running = false;
-                    Close();
-                    return;
-                }
-
-                MessageBox.Show(
-                    "Nao foi possivel atualizar.\n" +
-                    "A versao instalada sera utilizada.\n\n" +
-                    error.Message,
-                    "Pokemon Idle",
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Warning);
-            }
-
-            try
-            {
-                SetStatus("ABRINDO KANTO...", 100);
-
-                await Task.Delay(300);
-
-                if (installedUpdate)
-                {
-                    SetStatus("VERIFYING GAME STARTUP...", 95);
-                    try
-                    {
-                        await Task.Run(() => StartAndValidate());
-                    }
-                    catch (Exception startupError)
-                    {
-                        SetStatus("RECOVERING PREVIOUS VERSION...", 95);
-
-                        RecoverAfterFailedStart();
-
-                        MessageBox.Show("Update failed. Previous game and save restored.\n" + startupError.Message);
-
-                        StartGame();
-                    }
-                }
-                else StartGame();
-            }
-            catch (Exception error)
-            {
-                MessageBox.Show(error.Message + "\\nIf an update is pending, keep the backup and do not start the game manually.");
-            }
-
-            running = false;
-            Close();
-        }
-    }
 }
