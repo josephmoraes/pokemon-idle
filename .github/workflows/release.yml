@@ -49,7 +49,12 @@ jobs:
       - name: Build update launcher
         shell: powershell
         run: |
-          & ./scripts/build-updater.ps1
+          node --check scripts/updater/ui/launcher.js
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & ./scripts/build-updater.ps1 `
+            -OutputPath build/launcher/PokemonIdleLauncher.exe `
+            -ArchivePath release/PokemonIdleLauncher-win-x64.zip
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Generate SHA256 checksums
         shell: pwsh
@@ -66,9 +71,7 @@ jobs:
           path: |
             release/*.zip
             release/*.sha256
-            release/PokemonIdleLauncher.exe
-
-      
+          if-no-files-found: error
 
   publish-release:
     needs: build-windows
