@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { AdventureBoss, AreaUnlock, CaptureSettings, type AdventureState, type Send } from './AdventurePanel'
 import type { BattleSnapshot } from './BattlePanel'
 import type { CareerState } from './CareerPanel'
@@ -54,7 +54,7 @@ export function DesktopStage({ profile, adventure, battle, mode, career, prefere
   const log = battle?.events.at(-1)
   const status = battle?.phase === 'center' ? 'Pokémon Center' : battle?.phase === 'complete' ? 'Challenge won' :
     battle?.phase === 'walking' ? 'Next encounter' : battle?.phase === 'switching' ? 'Switching' :
-    battle?.phase === 'victory' ? 'Victory' : battle ? 'Battling' : 'Ready'
+      battle?.phase === 'victory' ? 'Victory' : battle ? 'Battling' : 'Ready'
   const centerStatus = occupied ? 'Finish the current battle session first.' :
     adventure?.pending === 'center' ? 'Healing queued until the battle ends.' :
       log?.kind === 'heal' ? 'Your party is fully healed!' : centerMessage
@@ -170,6 +170,47 @@ export function DesktopSettings({ preferences, adventure, busy, set, send }: {
 }) {
   const [backupStatus, setBackupStatus] = useState('')
   const [fileBusy, setFileBusy] = useState(false)
+
+  const [version, setVersion] = useState('')
+  const [updateBusy, setUpdateBusy] = useState(false)
+  const [updateStatus, setUpdateStatus] = useState('')
+
+  useEffect(() => {
+    if (!desktop) return
+
+    async function loadVersion() {
+      try {
+        const currentVersion = await desktop!.getVersion()
+        setVersion(currentVersion)
+      } catch {
+        setVersion('Unknown')
+      }
+    }
+
+    void loadVersion()
+  }, [])
+
+  async function checkUpdates() {
+    if (!desktop || updateBusy) return
+
+    setUpdateBusy(true)
+    setUpdateStatus('Checking for updates...')
+
+    try {
+      const accepted = await desktop.checkForUpdates()
+
+      setUpdateStatus(
+        accepted
+          ? 'Preparing update...'
+          : 'Update check finished.'
+      )
+    } catch {
+      setUpdateStatus('Unable to check for updates.')
+    } finally {
+      setUpdateBusy(false)
+    }
+  }
+
   async function backup(action: 'export' | 'restore') {
     if (!desktop) return
     setFileBusy(true)
@@ -220,6 +261,31 @@ export function DesktopSettings({ preferences, adventure, busy, set, send }: {
           {desktop?.session && <button type="button" disabled={fileBusy} onClick={() => void backup('restore')}>Restore save</button>}
         </div>
         {backupStatus && <p role="status">{backupStatus}</p>}
+      </fieldset>
+      <fieldset>
+        <legend>Game &amp; Updates</legend>
+
+        <p>Current version: {version ? `v${version}` : 'Loading...'}</p>
+
+        <div className="battle-actions">
+          <button
+            type="button"
+            disabled={updateBusy || fileBusy || !desktop?.session}
+            onClick={() => void checkUpdates()}
+          >
+            {updateBusy
+              ? 'Checking...'
+              : 'Check for Updates'}
+          </button>
+        </div>
+
+        {!desktop?.session && (
+          <p>Updates are available in the installed game.</p>
+        )}
+
+        {updateStatus && (
+          <p role="status">{updateStatus}</p>
+        )}
       </fieldset>
     </section>
   )

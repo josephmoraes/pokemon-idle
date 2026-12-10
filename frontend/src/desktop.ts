@@ -28,6 +28,8 @@ type DesktopBridge = {
   notify(title: string, body: string): Promise<void>
   exportBackup(): Promise<boolean>
   restoreBackup(): Promise<boolean>
+  getVersion(): Promise<string>
+  checkForUpdates(): Promise<boolean>
   onPreferences(listener: (value: Preferences) => void): () => void
 }
 

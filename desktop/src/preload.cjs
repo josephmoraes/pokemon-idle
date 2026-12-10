@@ -10,6 +10,8 @@ contextBridge.exposeInMainWorld('idleDesktop', {
   notify: (title, body) => ipcRenderer.invoke('idle:notify', title, body),
   exportBackup: () => ipcRenderer.invoke('idle:backup:export'),
   restoreBackup: () => ipcRenderer.invoke('idle:backup:restore'),
+  getVersion: () => ipcRenderer.invoke('idle:version:get'),
+  checkForUpdates: () => ipcRenderer.invoke('idle:update:check'),
   onPreferences: listener => {
     const forward = (_event, value) => listener(value)
     ipcRenderer.on('idle:preferences:changed', forward)

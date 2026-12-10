@@ -1,5 +1,7 @@
 const { app, BrowserWindow, dialog, ipcMain, Notification, screen } = require('electron')
-const { join } = require('node:path')
+const { join, dirname } = require('node:path')
+const { existsSync } = require('node:fs')
+const { spawn } = require('node:child_process')
 const { pathToFileURL } = require('node:url')
 const { randomBytes } = require('node:crypto')
 const { writeFile } = require('node:fs/promises')
@@ -18,6 +20,9 @@ let saveFile
 let migrations
 let stopping = false
 let ready = false
+let checkingUpdates = false
+let updateLauncher = null
+
 const definitions = {
   main: ['Pokémon Idle', 650, 220],
   map: ['Kanto Map', 680, 490],
@@ -154,7 +159,74 @@ function applyBounds(win, bounds, minimum) {
   }
 }
 
+function isNewerVersion(latest, current) {
+  const parse = value => {
+    if (typeof value !== 'string' || !/^v?\d+\.\d+\.\d+$/.test(value)) {
+      throw new Error('Invalid release version.')
+    }
+    const parts = value.replace(/^v/, '').split('.').map(Number)
+    if (!parts.every(Number.isSafeInteger)) throw new Error('Invalid release version.')
+    return parts
+  }
+  const a = parse(latest)
+  const b = parse(current)
+  for (let i = 0; i < 3; i++) {
+    if (a[i] !== b[i]) return a[i] > b[i]
+  }
+  return false
+}
+
+async function getLatestRelease() {
+  const response = await fetch('https://api.github.com/repos/josephmoraes/pokemon-idle/releases/latest', {
+    headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'PokemonIdle' },
+    signal: AbortSignal.timeout(10000)
+  })
+  if (response.status === 404) return null
+  if (!response.ok) throw new Error('GitHub returned HTTP ' + response.status)
+  return await response.json()
+}
+
 function registerIpc() {
+
+  ipcMain.handle('idle:version:get', event => {
+    if (!authorized(event)) return null
+    return app.getVersion()
+  })
+
+
+  ipcMain.handle('idle:update:check', async event => {
+    if (!authorized(event) || checkingUpdates || shuttingDown || !app.isPackaged) return false
+    if (BrowserWindow.fromWebContents(event.sender) !== windows.get('settings')) return false
+    checkingUpdates = true
+    try {
+      const owner = BrowserWindow.fromWebContents(event.sender)
+      const release = await getLatestRelease()
+      const current = app.getVersion()
+      if (!release || !isNewerVersion(release.tag_name, current)) {
+        await dialog.showMessageBox(owner, {
+          type: 'info', title: 'Check for Updates',
+          message: release ? 'Pokemon Idle is up to date.' : 'No published release found.',
+          detail: 'Current version: v' + current
+        })
+        return false
+      }
+      const launcher = join(dirname(dirname(process.execPath)), 'PokemonIdleLauncher.exe')
+      if (!existsSync(launcher)) throw new Error('Update launcher not found.')
+      const result = await dialog.showMessageBox(owner, {
+        type: 'info', title: 'Update Available',
+        message: 'A new version is available!',
+        detail: 'Current version: v' + current + '\nNew version: ' + release.tag_name + '\n\n' + String(release.body || '').slice(0, 1500),
+        buttons: ['Update now', 'Later'], defaultId: 1, cancelId: 1
+      })
+      if (result.response !== 0 || shuttingDown) return false
+      updateLauncher = { path: launcher, tag: release.tag_name }
+      app.quit()
+      return true
+    } finally {
+      checkingUpdates = false
+    }
+  })
+
   ipcMain.handle('idle:onboarding', (event, enabled) => {
     if (!authorized(event, true) || typeof enabled !== 'boolean' || onboarding === enabled) return
     const main = windows.get('main')
@@ -262,7 +334,14 @@ async function embeddedServer() {
   origin = 'http://127.0.0.1:' + await server.serverReady
 }
 
-if (!app.requestSingleInstanceLock()) app.quit()
+if (process.env.POKEMON_IDLE_USER_DATA) {
+  app.setPath('userData', process.env.POKEMON_IDLE_USER_DATA)
+}
+
+if (!app.requestSingleInstanceLock()) {
+  if (process.argv.includes('--backup-before-update')) app.exit(1)
+  else app.quit()
+}
 else {
   app.on('second-instance', () => {
     if (ready) openWindow('main')
@@ -275,12 +354,41 @@ else {
       event.preventDefault()
       if (stopping) return
       stopping = true
-      void stopLocalServer().catch(error => console.error('Unable to close the save:', error)).finally(() => {
+      void stopLocalServer().catch(error => {
+        console.error('Unable to close the save:', error)
+        if (updateLauncher) {
+          updateLauncher = null
+          dialog.showErrorBox('Update cancelled', 'Unable to close the save safely.')
+        }
+      }).finally(() => {
         stopLocalServer = undefined
         app.quit()
       })
     }
   })
+  app.on('will-quit', event => {
+    if (!updateLauncher) return
+    event.preventDefault()
+    const target = updateLauncher
+    updateLauncher = null
+    try {
+      const child = spawn(target.path, ['--wait-pid', String(process.pid), '--approved-tag', target.tag], {
+        cwd: dirname(target.path), detached: true, stdio: 'ignore', windowsHide: true
+      })
+      child.once('spawn', () => {
+        child.unref()
+        app.quit()
+      })
+      child.once('error', error => {
+        dialog.showErrorBox('Unable to start updater', error.message)
+        app.quit()
+      })
+    } catch (error) {
+      dialog.showErrorBox('Unable to start updater', error.message)
+      app.quit()
+    }
+  })
+
   app.whenReady().then(async () => {
     if (process.platform === 'win32' && !app.isPackaged) app.setAppUserModelId(process.execPath)
     file = join(app.getPath('userData'), 'idle-desktop.json')
@@ -304,11 +412,12 @@ else {
     registerIpc()
     ready = true
     openWindow('main')
-  if (process.argv.includes('--backup-before-update')) {
-    console.error('Update backup failed:', error.message)
-    app.exit(1)
-    return
-  }
+  }).catch(error => {
+    if (process.argv.includes('--backup-before-update')) {
+      console.error('Update backup failed:', error.message)
+      app.exit(1)
+      return
+    }
     signalLauncher('error:' + error.message)
     dialog.showErrorBox('Pokémon Idle could not open', error.message)
     app.quit()
