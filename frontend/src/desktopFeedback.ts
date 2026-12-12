@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef } from 'react'
 import type { BattleSnapshot } from './BattlePanel'
-import { desktop, desktopPanel, type Preferences } from './desktop'
+import { desktop, type Preferences } from './desktop'
 
 function play(audio: AudioContext, volume: number, frequencies: readonly number[]) {
   for (const [index, frequency] of frequencies.entries()) {
@@ -27,9 +27,12 @@ export function useDesktopFeedback(battle: BattleSnapshot | null, preferences: P
     void context.resume().then(() => play(context, preferences.volume, frequencies)).catch(() => {})
   }, [preferences.sound, preferences.volume])
 
-  const playHealing = useCallback(() => playSound([329.63, 440, 554.37, 659.25]), [playSound])
+  const playHealing = useCallback(() => {
+    if (preferences.sound && preferences.volume > 0) window.dispatchEvent(new Event('pokefy:heal'))
+    playSound([329.63, 440, 554.37, 659.25])
+  }, [playSound, preferences.sound, preferences.volume])
   useEffect(() => {
-    if (!desktop || desktopPanel) return
+    if (!desktop) return
     if (!battle) { cursor.current = null; return }
     const previous = cursor.current
     cursor.current = { battle: battle.id, event: battle.events.at(-1)?.id ?? 0 }

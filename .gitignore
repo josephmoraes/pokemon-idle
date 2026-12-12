@@ -39,3 +39,7 @@ logs/
 # Operating system
 .DS_Store
 Thumbs.db
+
+# Local Pokéfy library
+frontend/public/assets/audio/gen*/*
+!frontend/public/assets/audio/gen*/.gitkeep

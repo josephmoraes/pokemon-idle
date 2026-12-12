@@ -1,7 +1,9 @@
+import type { MusicSettings } from './context/player'
 export type DesktopMode = 'compact' | 'extended'
-export type Panel = 'map' | 'party' | 'storage' | 'pokemon' | 'career' | 'training' | 'settings'
+export type Panel = 'map' | 'party' | 'storage' | 'pokemon' | 'career' | 'training' | 'settings' | 'pokefy' | 'center' | 'mart'
 
 export type Preferences = {
+  pokefy?: MusicSettings
   mode: DesktopMode
   alwaysOnTop: boolean
   sound: boolean
@@ -24,7 +26,7 @@ type DesktopBridge = {
   setOnboarding?(enabled: boolean): Promise<void>
   getPreferences(): Promise<Preferences | null>
   setPreferences(changes: Partial<Preferences>): Promise<Preferences | null>
-  openPanel(name: Panel, pokemonId?: number): Promise<void>
+  setPanelExpanded(enabled: boolean): Promise<void>
   notify(title: string, body: string): Promise<void>
   exportBackup(): Promise<boolean>
   restoreBackup(): Promise<boolean>
@@ -40,8 +42,3 @@ declare global {
 }
 
 export const desktop = window.idleDesktop
-const query = new URLSearchParams(window.location.search)
-const candidate = query.get('panel')
-const panels: readonly Panel[] = ['map', 'party', 'storage', 'pokemon', 'career', 'training', 'settings']
-export const desktopPanel = desktop ? panels.find(name => name === candidate) : undefined
-export const detailId = query.has('pokemon') ? Number(query.get('pokemon')) : undefined

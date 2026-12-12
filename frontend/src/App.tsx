@@ -1,13 +1,16 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { PokefyProvider } from './context/PokefyContext'
+import { musicFor, usePlayer } from './context/usePokefy'
+import { useEffect, useState, type FormEvent } from 'react'
 import './App.css'
 import './pokemon-theme.css'
+import { PokefyView } from './components/Pokefy/PokefyView'
 import { BattlePanel, type BattleSnapshot } from './BattlePanel'
 import { AdventureMap, AdventurePanel, AreaUnlock, type AdventureState } from './AdventurePanel'
 import { ManagementPanel, type PartyMode, type Pokemon, type Profile } from './ManagementPanel'
 import { CareerPanel, type CareerState } from './CareerPanel'
 import { DesktopSettings, DesktopStage } from './DesktopStage'
 import { TrainerSetup, type Starter } from './TrainerSetup'
-import { defaultPreferences, desktop, desktopPanel, detailId, type Panel, type Preferences } from './desktop'
+import { defaultPreferences, desktop, type Panel, type Preferences } from './desktop'
 import { useDesktopFeedback } from './desktopFeedback'
 
 type BattleResponse = {
@@ -42,6 +45,24 @@ async function loadGame() {
 }
 
 function App() {
+  return <PokefyProvider><Game /></PokefyProvider>
+}
+
+function Game() {
+  const player = usePlayer()
+  const [panels, setPanels] = useState<{ name: Panel; id?: number }[]>([])
+  const panel = panels.at(-1)?.name
+  const detailId = panels.at(-1)?.id
+  const expanded = Boolean(panel)
+  const closePanel = () => setPanels(stack => stack.slice(0, -1))
+  useEffect(() => {
+    if (!expanded) return
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !event.defaultPrevented && !document.querySelector('dialog[open]')) closePanel()
+    }
+    window.addEventListener('keydown', escape)
+    return () => window.removeEventListener('keydown', escape)
+  }, [expanded])
   const [profile, setProfile] = useState<Profile | null>(null)
   const [starters, setStarters] = useState<Starter[]>([])
   const [loading, setLoading] = useState(true)
@@ -55,13 +76,12 @@ function App() {
   const [battleError, setBattleError] = useState<string | null>(null)
   const [preferences, setPreferences] = useState<Preferences>(defaultPreferences)
   const [evolvedId, setEvolvedId] = useState<number | null>(null)
-  const bridge = useRef<BroadcastChannel | null>(null)
   const hasProfile = profile !== null
   const onboarding = !loading && !loadFailed && !hasProfile
   const battle = session?.battle ?? null
-  const playHealing = useDesktopFeedback(battle, preferences)
+  const playHealing = useDesktopFeedback(battle, preferences.pokefy?.muted ? { ...preferences, sound: false } : preferences)
   useEffect(() => {
-    if (!loading && !desktopPanel) void desktop?.setOnboarding?.(onboarding).catch(() => {})
+    if (!loading) void desktop?.setOnboarding?.(onboarding).catch(() => {})
   }, [loading, onboarding])
 
   useEffect(() => {
@@ -85,26 +105,8 @@ function App() {
   }, [])
 
   useEffect(() => {
-    if (!desktop || !hasProfile) return
-    let active = true
-    let revision = 0
-    const channel = new BroadcastChannel('pokemon-idle-save')
-    bridge.current = channel
-    channel.onmessage = event => {
-      const latest = ++revision
-      void api<Profile>('profile').then(value => {
-        if (active && latest === revision) setProfile(value)
-      }).catch(() => {})
-      if (!desktopPanel && typeof event.data?.evolution === 'string') {
-        void desktop?.notify('Pokémon Idle', event.data.evolution).catch(() => {})
-      }
-    }
-    return () => {
-      active = false
-      channel.close()
-      if (bridge.current === channel) bridge.current = null
-    }
-  }, [hasProfile])
+    if (desktop && hasProfile) void desktop.setPanelExpanded(expanded).catch(() => setError('Unable to resize the game.'))
+  }, [expanded, hasProfile])
 
   useEffect(() => {
     let active = true
@@ -144,7 +146,7 @@ function App() {
         if (active) setBattleError('Battle updates unavailable. Reconnecting…')
       } finally {
         if (active) followup = setTimeout(() => void poll(), document.hidden ? 1500 :
-          desktopPanel || !sessionActive ? 700 : 300)
+          !sessionActive ? 700 : 300)
       }
     }
     let sessionActive = false
@@ -187,22 +189,21 @@ function App() {
       const updated = await api<Pokemon>('profile/pokemon/' + pokemon.id + '/' + path, path === 'skills' ? 'PUT' : 'POST', body)
       setProfile(await api<Profile>('profile'))
       if (path === 'evolution') setEvolvedId(updated.id)
-      bridge.current?.postMessage(path === 'evolution'
-        ? { evolution: label(pokemon.name) + ' evolved into ' + label(updated.name) + '!' } : {})
+      if (path === 'evolution' && preferences.notifications) {
+        void desktop?.notify('Pokémon Idle', label(pokemon.name) + ' evolved into ' + label(updated.name) + '!').catch(() => {})
+      }
     })
   }
 
   function saveParty(mode: PartyMode, members: number[]) {
     void save(async () => {
       setProfile(await api<Profile>('profile/parties/' + mode, 'PUT', { members }))
-      bridge.current?.postMessage({})
     })
   }
 
   function release(id: number) {
     void save(async () => {
       setProfile(await api<Profile>('profile/pokemon/' + id, 'DELETE', { confirm: true }))
-      bridge.current?.postMessage({})
     })
   }
   function battleAction(path: string, body: object = {}, method: 'POST' | 'PUT' = 'POST') {
@@ -221,7 +222,10 @@ function App() {
   }
 
   function openPanel(name: Panel, id?: number) {
-    void desktop?.openPanel(name, id).catch(() => setError('Could not open the game window.'))
+    setPanels(stack => {
+      if (stack.at(-1)?.name === name) return stack.slice(0, -1)
+      return name === 'pokemon' ? [...stack, { name, id }] : [{ name, id }]
+    })
   }
 
   const battleActive = battle !== null && battle.phase !== 'center' && battle.phase !== 'complete'
@@ -230,19 +234,20 @@ function App() {
   const exploring = session?.mode === 'adventure'
   const adventure = session?.adventure ?? null
 
+  const soundtrack = musicFor(panel, adventure?.area.name ?? '', battle, session?.mode ?? null, session?.career?.run?.trainerId)
+  useEffect(() => { player.follow(soundtrack, true) }, [player, soundtrack, panel])
+
   function desktopContent(play: Profile) {
     const occupied = !exploring && battleActive
-    switch (desktopPanel) {
-      case undefined:
-        return <DesktopStage profile={play} adventure={adventure} battle={battle} mode={session?.mode ?? null}
-          career={session?.career ?? null} preferences={preferences} busy={busy}
-          send={battleAction} open={openPanel} set={setDesktop} playHealing={playHealing} />
+    switch (panel) {
+      case 'pokefy':
+        return <PokefyView />
       case 'party':
       case 'storage':
       case 'pokemon':
         return <ManagementPanel profile={play} areas={adventure?.areas ?? []} money={adventure?.money} busy={busy} battle={battle}
           exploring={exploring && battleActive} careerLocked={career && battleActive}
-          saveParty={saveParty} update={update} release={release} view={desktopPanel}
+          saveParty={saveParty} update={update} release={release} view={panel}
           selectedId={detailId} evolvedId={evolvedId} openPokemon={id => openPanel('pokemon', id)} />
       case 'career':
         return session?.career ? <CareerPanel career={session.career} battle={career ? battle : null} busy={busy}
@@ -262,12 +267,13 @@ function App() {
   }
 
   return (
-    <main className={onboarding ? 'trainer-setup-main' : desktop ? (desktopPanel || !profile ? 'desktop-tool' : 'desktop-main') : ''}
+    <main className={onboarding ? 'trainer-setup-main' : desktop ? (!profile ? 'desktop-tool' : 'desktop-main') : ''}
       data-reduced-motion={preferences.reduceMotion}>
       {!onboarding && (!desktop || !profile) && <header>
         <h1>Pokémon Idle</h1>
         {profile && (
           <div className="header-actions">
+            <button type="button" onClick={() => openPanel('pokefy')}>{expanded ? 'Close Pokéfy' : 'Pokéfy'}</button>
             <span>Trainer · {profile.name}</span>
             <a className="management-link" href="#management-heading">Pokémon Management</a>
             <a className="management-link" href="#career-heading">Career Mode</a>
@@ -280,10 +286,15 @@ function App() {
       ) : profile && desktop ? (
         <>
           {battleError && <p role="alert" className="error">{battleError}</p>}
-          {desktopContent(profile)}
+          <DesktopStage profile={profile} adventure={adventure} battle={battle} mode={session?.mode ?? null}
+            career={session?.career ?? null} preferences={preferences} busy={busy} panel={panel} close={closePanel}
+            send={battleAction} open={openPanel} set={setDesktop} playHealing={playHealing}>
+            {desktopContent(profile)}
+          </DesktopStage>
         </>
       ) : profile ? (
         <>
+          {panel === 'pokefy' && <PokefyView />}
           {session?.adventure && (
             <AdventurePanel adventure={session.adventure} battle={session.mode === 'adventure' ? battle : null}
               busy={busy} occupied={session.mode !== 'adventure' && battleActive} send={battleAction} />

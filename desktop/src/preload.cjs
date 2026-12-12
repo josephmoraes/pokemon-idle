@@ -6,7 +6,7 @@ contextBridge.exposeInMainWorld('idleDesktop', {
   setOnboarding: enabled => ipcRenderer.invoke('idle:onboarding', enabled),
   getPreferences: () => ipcRenderer.invoke('idle:preferences:get'),
   setPreferences: changes => ipcRenderer.invoke('idle:preferences:set', changes),
-  openPanel: (name, pokemonId) => ipcRenderer.invoke('idle:panel:open', name, pokemonId),
+  setPanelExpanded: enabled => ipcRenderer.invoke('idle:panel:expand', enabled),
   notify: (title, body) => ipcRenderer.invoke('idle:notify', title, body),
   exportBackup: () => ipcRenderer.invoke('idle:backup:export'),
   restoreBackup: () => ipcRenderer.invoke('idle:backup:restore'),

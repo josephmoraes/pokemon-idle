@@ -5,7 +5,7 @@ const { spawn } = require('node:child_process')
 const { pathToFileURL } = require('node:url')
 const { randomBytes } = require('node:crypto')
 const { writeFile, readFile } = require('node:fs/promises')
-const { checkedPreferences, loadPreferences, savePreferences, visibleBounds } = require('./preferences.cjs')
+const { panelBounds, checkedPreferences, loadPreferences, savePreferences, visibleBounds } = require('./preferences.cjs')
 const {
   applyRestore,
   exportBackup,
@@ -25,13 +25,6 @@ let updateLauncher = null
 
 const definitions = {
   main: ['Pokémon Idle', 650, 220],
-  map: ['Kanto Map', 680, 490],
-  party: ['Party', 760, 530],
-  storage: ['Pokémon PC', 750, 570],
-  pokemon: ['Pokémon Details', 720, 570],
-  career: ['Career Mode', 690, 620],
-  training: ['Training Battle', 650, 460],
-  settings: ['Settings', 530, 560],
 }
 
 const windows = new Map()
@@ -41,6 +34,7 @@ let shuttingDown = false
 let pollSave
 let applyingBounds = false
 let onboarding = false
+let panelOpen = false
 
 function signalLauncher(state) {
   const statusFile = process.env.POKEMON_IDLE_LAUNCH_STATUS
@@ -77,15 +71,8 @@ function layout(name, previous) {
   return { bounds, minimum, key }
 }
 
-function location(name, pokemon) {
-  const url = new URL(origin)
-  if (name !== 'main') url.searchParams.set('panel', name)
-  if (name === 'pokemon') url.searchParams.set('pokemon', String(pokemon))
-  return url.href
-}
-
 function remember(name, win) {
-  if (applyingBounds || (name === 'main' && onboarding) || win.isDestroyed() || win.isMinimized() || win.isMaximized()) return
+  if (applyingBounds || (name === 'main' && (onboarding || panelOpen)) || win.isDestroyed() || win.isMinimized() || win.isMaximized()) return
   const key = name === 'main' ? state.settings.mode : name
   state.bounds[key] = win.getNormalBounds()
   queueSave()
@@ -98,11 +85,10 @@ function authorized(event, mainOnly = false) {
     (mainOnly ? windows.get('main') === window : [...windows.values()].includes(window))
 }
 
-function openWindow(name, pokemon) {
+function openWindow() {
+  const name = 'main'
   const existing = windows.get(name)
   if (existing && !existing.isDestroyed()) {
-    const target = location(name, pokemon)
-    if (name === 'pokemon' && existing.webContents.getURL() !== target) void existing.loadURL(target)
     if (existing.isMinimized()) existing.restore()
     existing.show()
     existing.focus()
@@ -139,6 +125,13 @@ function openWindow(name, pokemon) {
     win.show()
     if (name === 'main') signalLauncher('shown')
   })
+  win.webContents.on('did-start-loading', () => {
+    if (panelOpen) {
+      const { bounds, minimum } = layout('main', win.getNormalBounds())
+      applyBounds(win, bounds, minimum)
+      panelOpen = false
+    }
+  })
   win.on('move', () => remember(name, win))
   win.on('resize', () => remember(name, win))
   win.on('close', () => remember(name, win))
@@ -146,7 +139,7 @@ function openWindow(name, pokemon) {
     windows.delete(name)
     if (name === 'main' && !shuttingDown) app.quit()
   })
-  void win.loadURL(location(name, pokemon)).catch(error => console.error('Unable to load ' + name + ':', error.message))
+  void win.loadURL(origin).catch(error => console.error('Unable to load ' + name + ':', error.message))
 }
 
 function applyBounds(win, bounds, minimum) {
@@ -196,7 +189,7 @@ function registerIpc() {
 
   ipcMain.handle('idle:update:check', async event => {
     if (!authorized(event) || checkingUpdates || shuttingDown || !app.isPackaged) return false
-    if (BrowserWindow.fromWebContents(event.sender) !== windows.get('settings')) return false
+    if (BrowserWindow.fromWebContents(event.sender) !== windows.get('main')) return false
     checkingUpdates = true
     try {
       const owner = BrowserWindow.fromWebContents(event.sender)
@@ -254,7 +247,7 @@ function registerIpc() {
     if (main) remember('main', main)
     state.settings = checkedPreferences(change, previous)
     if (main) {
-      if (!onboarding && previous.mode !== state.settings.mode) {
+      if (!onboarding && !panelOpen && previous.mode !== state.settings.mode) {
         const old = main.getNormalBounds()
         const { bounds, minimum } = layout('main', old)
         applyBounds(main, bounds, minimum)
@@ -265,10 +258,22 @@ function registerIpc() {
     for (const win of windows.values()) win.webContents.send('idle:preferences:changed', state.settings)
     return state.settings
   })
-  ipcMain.handle('idle:panel:open', (event, name, pokemon) => {
-    if (!authorized(event) || typeof name !== 'string' || name === 'main' || !Object.hasOwn(definitions, name)) return
-    if (name === 'pokemon' && (!Number.isSafeInteger(pokemon) || pokemon < 1)) return
-    openWindow(name, pokemon)
+  ipcMain.handle('idle:panel:expand', (event, enabled) => {
+    if (!authorized(event, true) || onboarding || typeof enabled !== 'boolean' || enabled === panelOpen) return
+    const main = windows.get('main')
+    const old = main.getNormalBounds()
+    if (enabled) {
+      remember('main', main)
+      panelOpen = true
+      const area = screen.getDisplayMatching(old).workArea
+      const bounds = panelBounds(old, area, state.settings.mode)
+      const { width, height } = bounds
+      applyBounds(main, bounds, { width: Math.min(width, 570), height: Math.min(height, 380) })
+    } else {
+      const { bounds, minimum } = layout('main', old)
+      applyBounds(main, bounds, minimum)
+      panelOpen = false
+    }
   })
   ipcMain.handle('idle:notify', (event, title, body) => {
     if (!authorized(event, true) || !state.settings.notifications || !Notification.isSupported() ||
@@ -344,7 +349,7 @@ if (!app.requestSingleInstanceLock()) {
 }
 else {
   app.on('second-instance', () => {
-    if (ready) openWindow('main')
+    if (ready) openWindow()
   })
   app.on('before-quit', event => {
     shuttingDown = true
@@ -432,7 +437,7 @@ else {
     }
     registerIpc()
     ready = true
-    openWindow('main')
+    openWindow()
   }).catch(async error => {
     if (process.argv.includes('--backup-before-update') || process.argv.includes('--restore-update-backup')) {
       console.error('Update backup failed:', error.message)

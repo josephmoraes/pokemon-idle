@@ -19,6 +19,14 @@ function checkedPreferences(input, current = defaults) {
   if (typeof input.volume === 'number' && Number.isFinite(input.volume)) {
     settings.volume = Math.round(Math.max(0, Math.min(100, input.volume)))
   }
+  const music = input.pokefy
+  if (music && typeof music.id === 'string' && /^[1-8]-[a-z0-9-]{1,80}$/.test(music.id) &&
+      Number.isFinite(music.volume) && ['off', 'track', 'playlist'].includes(music.isLoop)) {
+    settings.pokefy = {
+      id: music.id, volume: Math.max(0, Math.min(1, music.volume)), isLoop: music.isLoop,
+      isShuffle: music.isShuffle === true, muted: music.muted === true, pinned: music.pinned === true,
+    }
+  }
   return settings
 }
 
@@ -57,4 +65,12 @@ function visibleBounds(raw, size, displays, minimum) {
   }
 }
 
-module.exports = { checkedPreferences, loadPreferences, savePreferences, visibleBounds }
+function panelBounds(old, area, mode) {
+  const height = Math.min(area.height, Math.max(old.height, 710))
+  const width = Math.min(area.width, Math.max(old.width, mode === 'compact' ? 650 : 980))
+  const x = Math.max(area.x, Math.min(old.x, area.x + area.width - width))
+  const y = Math.max(area.y, Math.min(old.y + old.height - height, area.y + area.height - height))
+  return { x, y, width, height }
+}
+
+module.exports = { panelBounds, checkedPreferences, loadPreferences, savePreferences, visibleBounds }
