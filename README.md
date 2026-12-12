@@ -1,7 +1,7 @@
 
 # Pokémon Idle
 
-![Version](https://img.shields.io/badge/version-1.0.6-red)
+![Version](https://img.shields.io/badge/version-1.0.7-red)
 ![Platform](https://img.shields.io/badge/platform-Windows%20x64-blue)
 ![Status](https://img.shields.io/badge/status-In%20Development-orange)
 
