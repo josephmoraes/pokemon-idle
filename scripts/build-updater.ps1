@@ -79,7 +79,8 @@ if ($ArchivePath) {
     $archive = Resolve-BuildPath $ArchivePath
     New-Item -ItemType Directory -Force -Path (Split-Path $archive -Parent) | Out-Null
     $items = @((Split-Path $output -Leaf), $installerName, 'launcher-ui') + @($dependencies.Keys)
-    & tar.exe -a -cf $archive --exclude '*.mp3' -C $directory @items
+    $exclude = if ($env:POKEMON_IDLE_INCLUDE_MP3 -ne '1') { @('--exclude', '*.mp3') } else { @() }
+    & tar.exe -a -cf $archive @exclude -C $directory @items
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     Get-Item -LiteralPath $archive
 }
