@@ -47,7 +47,8 @@ export function MiniPlayer({ open, active }: { open: () => void; active: boolean
 export function PokefyView() {
   const { player, currentTrack: track, isPlaying, volume, muted, pinned, currentTime, duration,
     durations, isLoop, isShuffle, searchQuery, activeGenFilter: gen, warning } = usePokefy()
-  const list = filterTracks(gen, searchQuery)
+  const installed = filterTracks('ALL', '').filter(t => files.has(t.audioSrc))
+  const list = filterTracks(gen, searchQuery).sort((a, b) => Number(files.has(b.audioSrc)) - Number(files.has(a.audioSrc)))
   const progress = duration ? currentTime / duration * 100 : 0
   return <section className="pokefy" aria-label="Pokéfy music player">
     <div className="pokefy-header">
@@ -99,17 +100,17 @@ export function PokefyView() {
             <input type="range" aria-label="Music volume" min="0" max="1" step=".01" value={volume}
               style={{ backgroundSize: volume * 100 + '% 100%' }} onChange={e => player.set({ volume: e.target.valueAsNumber })}/>
           </div>
-          {(warning || !files.size) && <small className="pf-warning" role="status">{warning || 'No local audio installed.'}</small>}
+          {(warning || !installed.length) && <small className="pf-warning" role="status">{warning || 'No local audio installed.'}</small>}
         </div>
       </div>
       <div className="pokefy-box pf-catalog">
         <div className="pf-heading">SOUNDTRACKS ({gen === 'ALL' ? 'ALL GENERATIONS' : 'GEN ' + gen + ' • ' + regions[gen-1]})</div>
         <div className="pf-list" key={gen + searchQuery}>
           {list.map(t => <button type="button" key={t.id} aria-current={t === track} title={t.game + ' · ' + t.audioSrc}
-            className={'pokefy-track-row' + (t === track ? ' is-playing' : '')} onClick={() => player.start([t])}>
+            className={'pokefy-track-row' + (t === track ? ' is-playing' : '')} onClick={() => files.has(t.audioSrc) ? player.start([t]) : player.patch({ warning: 'Local file missing: ' + t.title })}>
             <span>{t === track ? '▶' : ''}</span><span><b>{t.number}.</b> {t.title}</span>
             <span className="pf-badge" style={{ color: colors[t.gen-1] }}>{t.region}</span>
-            <span>{durations[t.id] ? formatTime(durations[t.id]) : t.duration}</span>
+            <span>{!files.has(t.audioSrc) ? 'N/A' : durations[t.id] ? formatTime(durations[t.id]) : t.duration}</span>
           </button>)}
           {!list.length && <p>No tracks match your search.</p>}
         </div>

@@ -188,7 +188,10 @@ function Game() {
     void save(async () => {
       const updated = await api<Pokemon>('profile/pokemon/' + pokemon.id + '/' + path, path === 'skills' ? 'PUT' : 'POST', body)
       setProfile(await api<Profile>('profile'))
-      if (path === 'evolution') setEvolvedId(updated.id)
+      if (path === 'evolution') {
+        setEvolvedId(updated.id)
+        player.playEffect('/assets/audio/gen1/evolved.mp3', preferences.volume / 100)
+      }
       if (path === 'evolution' && preferences.notifications) {
         void desktop?.notify('Pokémon Idle', label(pokemon.name) + ' evolved into ' + label(updated.name) + '!').catch(() => {})
       }

@@ -17,20 +17,25 @@ export function usePokefy() {
   return { player, ...useSyncExternalStore(player.subscribe, player.snapshot, player.snapshot) }
 }
 
+const leaders = new Set(['brock','misty','surge','lt-surge','erika','sabrina','koga','blaine','giovanni'])
+
 export function musicFor(panel: Panel | undefined, area: string, battle: BattleSnapshot | null,
   mode: string | null, trainer?: string) {
   if (panel === 'pokefy') return ''
   if (panel && panel !== 'career') return '1-pokemon-center'
-  const active = battle && ['fighting', 'switching'].includes(battle.phase)
-  if (panel === 'career' && (!active || mode !== 'career')) return '1-career'
-  if (active && mode === 'career') {
-    if (trainer === 'blue') return '1-champion'
-    if (['lorelei','bruno','agatha','lance'].includes(trainer ?? '')) return '1-elite-four'
-    return '1-trainer-battle'
-  }
+  const active = battle && !['center', 'complete', 'walking'].includes(battle.phase)
+  if (panel === 'career' && (!active || mode !== 'career')) return '1-pokemon-center'
+  if (battle?.phase === 'center') return '1-pokemon-center'
   if (battle && active) {
-    if (/^(articuno|zapdos|moltres|mewtwo|mew)$/i.test(battle.enemy.name)) return '1-legendary-battle'
-    if (battle.enemy.rarity === 'boss' || battle.enemy.trainer) return '1-trainer-battle'
+    const opponent = slug(mode === 'career' ? trainer || battle.enemy.trainer || '' : battle.enemy.trainer || '')
+    if (mode === 'career' && opponent === 'blue') return '1-champion'
+    const species = slug(battle.enemy.name)
+    if (species === 'mewtwo') return '1-mewtwo'
+    if (['articuno','zapdos','moltres','mew'].includes(species)) return '1-legendary-battle'
+    if (leaders.has(opponent)) return '1-gym-leader-battle'
+    if (mode === 'career' && ['lorelei','bruno','agatha','lance'].includes(opponent)) return '1-elite-four'
+    if (opponent || mode === 'career') return '1-trainer-battle'
+    if (battle.enemy.rarity === 'boss') return '1-wild-pokemon-battle'
   }
-  return area ? '1-' + slug(area) : ''
+  return area ? '1-' + slug(area) : '1-pokemon-center'
 }

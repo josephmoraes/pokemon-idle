@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef } from 'react'
+import { usePlayer } from './context/usePokefy'
 import type { BattleSnapshot } from './BattlePanel'
 import { desktop, type Preferences } from './desktop'
 
@@ -19,30 +20,34 @@ function play(audio: AudioContext, volume: number, frequencies: readonly number[
 }
 
 export function useDesktopFeedback(battle: BattleSnapshot | null, preferences: Preferences) {
-  const cursor = useRef<{ battle: string; event: number } | null>(null)
+  const player = usePlayer()
+  const cursor = useRef<{ battle: string; event: number; center: boolean } | null>(null)
   const audio = useRef<AudioContext | null>(null)
   const playSound = useCallback((frequencies: readonly number[]) => {
-    if (!preferences.sound || preferences.volume === 0) return
+    if (player.state.muted || !preferences.sound || preferences.volume === 0) return
     const context = audio.current ??= new AudioContext()
     void context.resume().then(() => play(context, preferences.volume, frequencies)).catch(() => {})
-  }, [preferences.sound, preferences.volume])
+  }, [player, preferences.sound, preferences.volume])
 
   const playHealing = useCallback(() => {
-    if (preferences.sound && preferences.volume > 0) window.dispatchEvent(new Event('pokefy:heal'))
+    if (player.state.muted) return
+    if (player.playEffect('/assets/audio/gen1/healed.mp3', preferences.volume / 100)) return
+    if (preferences.sound && preferences.volume > 0) player.heal()
     playSound([329.63, 440, 554.37, 659.25])
-  }, [playSound, preferences.sound, preferences.volume])
+  }, [player, playSound, preferences.sound, preferences.volume])
   useEffect(() => {
     if (!desktop) return
     if (!battle) { cursor.current = null; return }
     const previous = cursor.current
-    cursor.current = { battle: battle.id, event: battle.events.at(-1)?.id ?? 0 }
+    cursor.current = { battle: battle.id, center: battle.phase === 'center', event: battle.events.at(-1)?.id ?? 0 }
     if (!previous || previous.battle !== battle.id) return
     const fresh = battle.events.filter(event => event.id > previous.event)
     const milestones = fresh.filter(event => event.notify)
     if (preferences.notifications) {
       for (const event of milestones) void desktop.notify('Pokémon Idle', event.text).catch(() => {})
     }
-    if (fresh.some(event => event.kind === 'heal')) playHealing()
+    const recovery = battle.phase === 'center' && !previous.center
+    if (recovery || fresh.some(event => event.kind === 'heal' || event.text === 'Five wins in a row. The party recovered!')) playHealing()
     else if (fresh.some(event => event.kind === 'critical' || event.kind === 'capture' || event.notify)) {
       playSound(milestones.length > 0 ? [392, 523] : [184])
     }

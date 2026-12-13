@@ -111,6 +111,7 @@ function openWindow() {
       nodeIntegration: false,
       contextIsolation: true,
       sandbox: true,
+      backgroundThrottling: false,
       autoplayPolicy: 'no-user-gesture-required',
       additionalArguments: token ? ['--idle-session=' + token] : [],
     },

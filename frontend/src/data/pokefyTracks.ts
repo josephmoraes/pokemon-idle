@@ -40,7 +40,7 @@ export const tracks = [
     'Pokémon Tower', 'Celadon City', 'Saffron City', 'Fuchsia City', 'Safari Zone',
     'Power Plant', 'Seafoam Islands', 'Cinnabar Island', 'Pokémon Mansion', 'Viridian Gym',
     'Victory Road', 'Indigo Plateau', 'Cerulean Cave',
-    ...Array.from({ length: 24 }, (_, i) => 'Route ' + (i + 2)),
+    ...Array.from({ length: 24 }, (_, i) => 'Route ' + (i + 2)), 'Mewtwo',
   ]),
   ...album(2, 'HeartGold / SoulSilver', ['New Bark Town', 'Violet City', 'Goldenrod City', 'Ecruteak City']),
   ...album(3, 'Ruby / Sapphire / Emerald', ['Littleroot Town', 'Rustboro City', 'Slateport City', 'Fortree City']),

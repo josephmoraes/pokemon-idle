@@ -49,7 +49,7 @@ writeFileSync(join(app, 'package.json'), JSON.stringify({
   private: true,
 }, null, 2) + '\n')
 for (const item of ['desktop/src', 'desktop/assets', 'frontend/dist', 'backend/src/migrations', 'data/kanto-catalog.json']) {
-  cpSync(join(root, item), join(app, item), { recursive: true })
+  cpSync(join(root, item), join(app, item), { recursive: true, filter: src => !/\.mp3$/i.test(src) })
 }
 
 const entry = join(app, 'backend', 'dist', 'server.mjs')

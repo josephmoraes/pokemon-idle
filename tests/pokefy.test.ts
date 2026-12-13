@@ -27,11 +27,21 @@ describe('Pokéfy catalog and navigation', () => {
     const theme = (area: string) => musicFor(undefined, area, battle, 'adventure')
     expect(theme('Route 1')).toBe('1-legendary-battle')
     expect(musicFor('career', '', battle, 'career', 'blue')).toBe('1-champion')
+    battle.enemy.name = 'dragonite'
     expect(musicFor('career', '', battle, 'career', 'lance')).toBe('1-elite-four')
     expect(musicFor('storage', '', battle, 'adventure')).toBe('1-pokemon-center')
     expect(musicFor('pokefy', '', battle, 'adventure')).toBe('')
     battle.enemy.name = 'raticate'
+    expect(theme('Route 1')).toBe('1-wild-pokemon-battle')
+    battle.enemy.trainer = 'Rival'
     expect(theme('Route 1')).toBe('1-trainer-battle')
+    battle.enemy.trainer = 'Lt. Surge'
+    expect(theme('Route 1')).toBe('1-gym-leader-battle')
+    expect(musicFor('career', '', battle, 'career', 'brock')).toBe('1-gym-leader-battle')
+    battle.enemy.name = 'mewtwo'
+    expect(musicFor('career', '', battle, 'career', 'giovanni')).toBe('1-mewtwo')
+    delete battle.enemy.trainer
+    battle.enemy.name = 'raticate'
     battle.enemy.rarity = 'common'
     expect(theme('Route 1')).toBe('1-route-1')
   })
@@ -96,6 +106,72 @@ describe('Pokéfy transport with simulated media', () => {
     player.dispose()
     vi.useRealTimers()
     vi.unstubAllGlobals()
+  })
+  it('queues different effects without interrupting playback', () => {
+    files.add('/heal')
+    files.add('/evolve')
+    player.playEffect('/heal', .5)
+    player.playEffect('/evolve', .5)
+    expect(media).toHaveLength(1)
+    media[0].end()
+    expect(media[1].src).toBe('/evolve')
+  })
+  it('restores a pinned track and ignores scenery until unpinned', () => {
+    player.restore({ ...player.state, pinned: true, id: tracks[2].id }, () => {})
+    player.follow('1-pokemon-center')
+    expect(player.state.currentTrack).toBe(tracks[2])
+    player.set({ pinned: false })
+    expect(player.state.id).toBe('1-pokemon-center')
+  })
+  it('ducks the music for the full effect, ignores duplicates and respects mute', () => {
+    player.start([tracks[1]])
+    player.set({ pinned: true })
+    const src = '/assets/audio/gen1/healed.mp3'
+    files.add(src)
+    expect(player.playEffect(src, .45)).toBe(true)
+    expect(player.playEffect(src, .45)).toBe(true)
+    expect(media.length).toBe(2)
+    expect(ramps.at(-1)).toEqual([.2, .15])
+    vi.advanceTimersByTime(5000)
+    expect(ramps.at(-1)).toEqual([.2, .15])
+    media[1].end()
+    expect(ramps.at(-1)).toEqual([1, 1])
+    expect(player.state.currentTrack).toBe(tracks[1])
+    player.set({ muted: true })
+    expect(player.playEffect(src, .45)).toBe(false)
+  })
+  it('keeps playback when the requested area has no local audio', () => {
+    player.start([tracks[1]])
+    files.delete(tracks[2].audioSrc)
+    player.follow(tracks[2].id)
+    expect(media.length).toBe(1)
+    expect(player.state.isPlaying).toBe(true)
+  })
+  it('starts events without needing Play and respects a manual pause', () => {
+    player.restore(undefined, () => {})
+    player.follow('1-wild-pokemon-battle')
+    expect(player.state.currentTrack.id).toBe('1-wild-pokemon-battle')
+    player.toggle()
+    player.follow('1-mewtwo')
+    expect(player.state.isPlaying).toBe(false)
+    expect(media.length).toBe(1)
+  })
+  it('fades an automatic boss theme out on a missing route', () => {
+    player.restore(undefined, () => {})
+    files.delete(tracks[2].audioSrc)
+    player.follow('1-trainer-battle')
+    player.follow('1-route-1')
+    expect(player.state.isPlaying).toBe(false)
+    expect(ramps.at(-1)).toEqual([0, 2])
+    vi.advanceTimersByTime(2100)
+    expect(media[0].paused).toBe(true)
+  })
+  it('returns to a manual playlist after an event on a missing route', () => {
+    player.start([tracks[1]])
+    files.delete(tracks[2].audioSrc)
+    player.follow('1-pokemon-center')
+    player.follow('1-route-1')
+    expect(player.state.currentTrack).toBe(tracks[1])
   })
   it('uses the filtered queue, then repeats a single track', () => {
     player.patch({ activeGenFilter: 8 })

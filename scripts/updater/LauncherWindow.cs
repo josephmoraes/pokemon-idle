@@ -43,7 +43,8 @@ internal static partial class Updater
                 try
                 {
                     var environment = await CoreWebView2Environment.CreateAsync(
-                        null, Path.Combine(launcherData, "WebView2"));
+                        null, Path.Combine(launcherData, "WebView2"),
+                        new CoreWebView2EnvironmentOptions("--autoplay-policy=no-user-gesture-required"));
                     await browser.EnsureCoreWebView2Async(environment);
                     var web = browser.CoreWebView2;
                     web.Settings.AreHostObjectsAllowed = false;

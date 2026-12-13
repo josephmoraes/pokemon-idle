@@ -9,7 +9,8 @@ export type MusicSettings = {
   pinned: boolean
 }
 type Voice = { audio: HTMLAudioElement; gain: GainNode; track: PokefyTrack }
-const defaults: MusicSettings = { id: tracks[0].id, volume: .6, isShuffle: false, isLoop: 'playlist', muted: false, pinned: false }
+const firstTrack = tracks.find(t => files.has(t.audioSrc)) ?? tracks[0]
+const defaults: MusicSettings = { id: firstTrack.id, volume: .6, isShuffle: false, isLoop: 'playlist', muted: false, pinned: false }
 
 export function order(list: PokefyTrack[], settings: MusicSettings, direction: number, automatic: boolean) {
   const index = list.findIndex(t => t.id === settings.id)
@@ -29,18 +30,22 @@ export function order(list: PokefyTrack[], settings: MusicSettings, direction: n
 
 export class Player {
   state = {
-    ...defaults, currentTrack: tracks[0], currentTime: 0, duration: 0, isPlaying: false,
+    ...defaults, currentTrack: firstTrack, currentTime: 0, duration: 0, isPlaying: false,
     searchQuery: '', activeGenFilter: 'ALL' as Filter, warning: '', durations: {} as Record<string, number>,
   }
   private listeners = new Set<() => void>()
   private context?: AudioContext
   private master?: GainNode
   private duck?: GainNode
+  private nextEffect?: { path: string; volume: number }
+  private effect?: HTMLAudioElement
   private current?: Voice
   private pending?: HTMLAudioElement
   private retiring = new Map<Voice, number>()
   private positions = new Map<string, number>()
   private started = false
+  private pausedByUser = false
+  private beforeEvent?: PokefyTrack
   private scenery = ''
   private automatic = false
   private advancing = false
@@ -58,19 +63,22 @@ export class Player {
   }
   restore(settings: MusicSettings | undefined, save: (v: MusicSettings) => void) {
     this.save = save
-    const track = tracks.find(t => t.id === settings?.id)
+    const track = tracks.find(t => t.id === settings?.id && files.has(t.audioSrc)) ?? firstTrack
     if (!this.started && track && settings && Number.isFinite(settings.volume)) {
       const { volume, muted, isLoop, isShuffle, pinned } = settings
       this.patch({ currentTrack: track, id: track.id, volume: Math.max(0, Math.min(1, volume)), muted, isLoop, isShuffle, pinned })
     }
+    if (!this.started && this.state.pinned && files.has(track.audioSrc)) this.start([track])
+    else if (!this.started && this.scenery) this.follow(this.scenery, true)
   }
   set(change: Partial<MusicSettings>) {
     this.patch(change)
     const { id, volume, muted, isLoop, isShuffle, pinned } = this.state
     this.save?.({ id, volume, muted, isLoop, isShuffle, pinned })
+    if (this.effect) this.effect.muted = muted
     if (this.master) this.ramp(this.master, muted ? 0 : volume, .08)
     if (change.pinned && this.pending) this.cancel()
-    if (pinned) this.automatic = false
+    if (pinned) { this.automatic = false; this.beforeEvent = undefined }
     if (change.pinned === false && this.scenery) this.follow(this.scenery, true)
   }
   private ramp(node: GainNode, value: number, seconds: number) {
@@ -85,12 +93,38 @@ export class Player {
     this.duck.gain.setValueAtTime(.2, now + .5)
     this.duck.gain.linearRampToValueAtTime(1, now + 1.5)
   }
+  playEffect(path: string, volume: number) {
+    if (this.state.muted || volume <= 0 || !files.has(path)) return false
+    if (this.effect) {
+      if (!this.effect.src.endsWith(path)) this.nextEffect = { path, volume }
+      return true
+    }
+    const sound = new Audio()
+    this.effect = sound
+    sound.volume = Math.max(0, Math.min(1, volume))
+    const finish = () => {
+      if (sound !== this.effect) return
+      this.effect = undefined
+      const next = this.nextEffect
+      this.nextEffect = undefined
+      if (next && this.playEffect(next.path, next.volume)) return
+      if (this.duck) this.ramp(this.duck, 1, 1)
+    }
+    sound.onplaying = () => {
+      if (this.effect === sound && this.duck) this.ramp(this.duck, .2, .15)
+    }
+    sound.onended = sound.onerror = finish
+    sound.src = path
+    void sound.play().catch(finish)
+    return true
+  }
   private connect(audio: HTMLAudioElement) {
     const ctx = this.context ??= new AudioContext()
     if (!this.master) {
       this.master = ctx.createGain()
       this.master.gain.value = this.state.muted ? 0 : this.state.volume
       this.duck = ctx.createGain()
+      if (this.effect) this.duck.gain.value = .2
       this.duck.connect(this.master).connect(ctx.destination)
     }
     const gain = ctx.createGain()
@@ -118,6 +152,9 @@ export class Player {
     this.attempted = false
   }
   dispose() {
+    this.nextEffect = undefined
+    this.effect?.pause()
+    this.effect = undefined
     this.cancel()
     for (const voice of this.retiring.keys()) this.release(voice)
     if (this.current) this.release(this.current)
@@ -127,12 +164,33 @@ export class Player {
   }
 
   follow(id: string, force = false) {
-    if (!id) return
+    if (!id) { this.scenery = ''; return }
     if (!force && id === this.scenery) return
     this.scenery = id
-    if (!this.started || this.state.pinned || !this.state.isPlaying) return
-    const track = tracks.find(t => t.id === id)
-    if (track) this.start([track], true)
+    if (this.pausedByUser || this.state.pinned || (!this.started && !this.save)) return
+    const available = (key: string) => tracks.find(t => t.id === key && files.has(t.audioSrc))
+    const track = available(id) ?? (id === '1-elite-four' ? available('1-trainer-battle') : undefined)
+    if (track) {
+      if (!this.automatic && this.current && this.current.track !== track) this.beforeEvent = this.current.track
+      this.start([track], true)
+      return
+    }
+    // Locations without their own music must not loop the last boss theme.
+    this.cancel()
+    if (!this.automatic || !this.current) return
+    if (this.beforeEvent) {
+      const previous = this.beforeEvent
+      this.beforeEvent = undefined
+      this.start([previous], false, false, true)
+      return
+    }
+    const old = this.current
+    this.current = undefined
+    this.automatic = false
+    this.positions.set(old.track.id, old.audio.currentTime)
+    this.ramp(old.gain, 0, 2)
+    this.retiring.set(old, window.setTimeout(() => this.release(old), 2100))
+    this.patch({ isPlaying: false, currentTime: 0 })
   }
   toggle() {
     this.cancel()
@@ -140,15 +198,17 @@ export class Player {
       const selected = filterTracks(this.state.activeGenFilter, this.state.searchQuery)
       if (selected.includes(this.state.currentTrack) && files.has(this.state.currentTrack.audioSrc)) return this.start([this.state.currentTrack])
       if (!selected.length) return this.patch({ warning: 'No matching tracks.' })
-      if (!files.size) return this.patch({ warning: 'No local audio installed.' })
+      if (!selected.some(t => files.has(t.audioSrc))) return this.patch({ warning: 'No local audio installed.' })
       return this.start(selected)
     }
     const voice = this.current
     if (!voice.audio.paused) {
+      this.pausedByUser = true
       voice.audio.pause()
       for (const old of this.retiring.keys()) this.release(old)
       this.patch({ isPlaying: false })
     } else {
+      this.pausedByUser = false
       void this.context?.resume()
       void voice.audio.play().catch(() => {
         if (this.current === voice) this.patch({ warning: 'Playback unavailable.', isPlaying: false })
@@ -163,12 +223,14 @@ export class Player {
   }
   step(direction: number, automatic = false) {
     const s = this.state
-    const queue = order(filterTracks(s.activeGenFilter, s.searchQuery), s, direction, automatic)
+    const queue = order(filterTracks(s.activeGenFilter, s.searchQuery).filter(t => files.has(t.audioSrc)), s, direction, automatic)
     if (queue.length) this.start(queue)
     else if (!automatic) this.patch({ warning: 'No matching tracks.' })
   }
-  start(queue: PokefyTrack[], dynamic = false, early = false) {
+  start(queue: PokefyTrack[], dynamic = false, early = false, resume = false) {
     if (!queue.length) return
+    this.pausedByUser = false
+    if (!dynamic) this.beforeEvent = undefined
     this.started = true
     this.cancel()
     this.patch({ warning: '' })
@@ -208,7 +270,7 @@ export class Player {
       audio.onloadedmetadata = () => {
         if (this.pending !== audio || !Number.isFinite(audio.duration)) return
         const position = this.positions.get(track.id) ?? 0
-        if (dynamic && position < audio.duration - 2) audio.currentTime = position
+        if ((dynamic || resume) && position < audio.duration - 2) audio.currentTime = position
       }
       audio.onplaying = () => {
         if (this.current === voice) { this.patch({ isPlaying: true }); return }
@@ -235,7 +297,7 @@ export class Player {
         this.patch({ currentTime: audio.currentTime })
         if (!this.attempted && !this.advancing && !this.pending && !audio.paused && !this.automatic &&
             this.state.isLoop !== 'track' && audio.duration > 4 && audio.duration - audio.currentTime <= 2) {
-          const queue = order(filterTracks(this.state.activeGenFilter, this.state.searchQuery), this.state, 1, true)
+          const queue = order(filterTracks(this.state.activeGenFilter, this.state.searchQuery).filter(t => files.has(t.audioSrc)), this.state, 1, true)
           if (queue.length && queue[0] !== track) {
             this.start(queue, false, true)
             this.advancing = true

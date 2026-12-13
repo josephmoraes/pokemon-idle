@@ -35,7 +35,6 @@ export function PokefyProvider({ children }: { children: ReactNode }) {
       probe.src = track.audioSrc
       return probe
     })
-    window.addEventListener('pokefy:heal', player.heal)
     return () => {
       live = false
       for (const probe of metadata) {
@@ -43,7 +42,6 @@ export function PokefyProvider({ children }: { children: ReactNode }) {
         probe.removeAttribute('src')
         probe.load()
       }
-      window.removeEventListener('pokefy:heal', player.heal)
       player.dispose()
     }
   }, [player])

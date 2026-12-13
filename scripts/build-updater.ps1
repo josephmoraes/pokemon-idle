@@ -79,7 +79,7 @@ if ($ArchivePath) {
     $archive = Resolve-BuildPath $ArchivePath
     New-Item -ItemType Directory -Force -Path (Split-Path $archive -Parent) | Out-Null
     $items = @((Split-Path $output -Leaf), $installerName, 'launcher-ui') + @($dependencies.Keys)
-    & tar.exe -a -cf $archive -C $directory @items
+    & tar.exe -a -cf $archive --exclude '*.mp3' -C $directory @items
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     Get-Item -LiteralPath $archive
 }

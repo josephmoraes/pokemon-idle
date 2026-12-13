@@ -43,3 +43,6 @@ Thumbs.db
 # Local Pokéfy library
 frontend/public/assets/audio/gen*/*
 !frontend/public/assets/audio/gen*/.gitkeep
+
+# Local launcher music
+scripts/updater/ui/audio/

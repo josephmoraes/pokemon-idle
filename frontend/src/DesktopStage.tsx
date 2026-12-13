@@ -255,9 +255,9 @@ export function DesktopSettings({ preferences, adventure, busy, set, send }: {
       <fieldset>
         <legend>Audio</legend>
         <label><input type="checkbox" checked={preferences.sound}
-          onChange={event => set({ sound: event.target.checked })} /> Battle sounds</label>
-        <label>Volume · {preferences.volume}%
-          <input type="range" min={0} max={100} step={5} value={preferences.volume} disabled={!preferences.sound}
+          onChange={event => set({ sound: event.target.checked })} /> Battle beeps</label>
+        <label>Effects volume · {preferences.volume}%
+          <input type="range" min={0} max={100} step={5} value={preferences.volume}
             onChange={event => set({ volume: Number(event.target.value) })} />
         </label>
       </fieldset>

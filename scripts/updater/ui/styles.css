@@ -72,3 +72,6 @@ article { margin-block: 14px; padding: 16px 20px; background: var(--panel); bord
 article h2 { margin: 0; font-size: 18px; overflow-wrap: anywhere; }
 article p { margin-bottom: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 progress[hidden] { display: none; }
+
+nav .launcher-music { margin-left: auto; font-size: 13px; }
+nav .launcher-music[aria-pressed="true"] { color: #77e2ad; }
