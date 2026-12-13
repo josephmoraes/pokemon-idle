@@ -1,6 +1,6 @@
 import { createContext, useContext, useSyncExternalStore } from 'react'
 import type { Panel } from '../desktop'
-import { slug } from '../data/pokefyTracks'
+import { kantoMusic, slug } from '../data/pokefyTracks'
 import type { Player } from './player'
 import type { BattleSnapshot } from '../BattlePanel'
 
@@ -37,5 +37,5 @@ export function musicFor(panel: Panel | undefined, area: string, battle: BattleS
     if (opponent || mode === 'career') return '1-trainer-battle'
     if (battle.enemy.rarity === 'boss') return '1-wild-pokemon-battle'
   }
-  return area ? '1-' + slug(area) : '1-pokemon-center'
+  return area ? kantoMusic(area) : '1-pokemon-center'
 }

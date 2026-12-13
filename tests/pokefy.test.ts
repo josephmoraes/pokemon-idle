@@ -1,11 +1,33 @@
+import { campaign } from '../backend/src/adventureMap'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { checkedPreferences, panelBounds } from '../desktop/src/preferences.cjs'
 import { Player, order } from '../frontend/src/context/player'
 import { musicFor } from '../frontend/src/context/usePokefy'
-import { filterTracks, tracks, files } from '../frontend/src/data/pokefyTracks'
+import { localAlbum, filterTracks, tracks, files } from '../frontend/src/data/pokefyTracks'
 import type { BattleSnapshot } from '../frontend/src/BattlePanel'
 
 describe('Pokéfy catalog and navigation', () => {
+  it('resolves all campaign areas to searchable Kanto themes', () => {
+    const ids = campaign.map(area => {
+      const id = musicFor(undefined, area.name, null, 'adventure')
+      expect(filterTracks(1, area.name).map(t => t.id)).toContain(id)
+      return id
+    })
+    expect(new Set(ids).size).toBe(18)
+    expect(filterTracks(1, 'Route 1')).toHaveLength(1)
+    expect(filterTracks(1, 'Route 20')[0].title).toBe('Surfing')
+    expect(filterTracks(1, 'Route 25')[0].id).toBe('1-route-3')
+  })
+  it('keeps album IDs distinct for same-title tracks and skips missing files', () => {
+    const song = { gen: 5 as const, title: 'Title', game: 'Black / White', number: '103', seconds: 121.4 }
+    const entries = ['bw-123', 'bw2-456', 'bw2-789'].map(key => ({
+      ...song, audioSrc: '/assets/audio/gen5/' + key + '.mp3',
+    }))
+    const list = localAlbum(entries, new Set(entries.slice(0, 2).map(e => e.audioSrc)))
+    expect(list.map(t => t.id)).toEqual(['5-bw-123', '5-bw2-456'])
+    expect(list[0].duration).toBe('2:01')
+    expect(list[1].region).toBe('UNOVA')
+  })
   it('covers eight generations with unique local assets', () => {
     expect(new Set(tracks.map(t => t.gen)).size).toBe(8)
     expect(new Set(tracks.map(t => t.audioSrc)).size).toBe(tracks.length)
@@ -69,11 +91,12 @@ class AudioStub {
   currentTime = 0
   duration = 35
   src = ''
+  onloadedmetadata?: () => void
   onplaying?: () => void
   onended?: () => void
   ontimeupdate?: () => void
   constructor() { media.push(this) }
-  async play() { this.paused = false; this.onplaying?.() }
+  async play() { this.onloadedmetadata?.(); this.paused = false; this.onplaying?.() }
   pause() { this.paused = true }
   removeAttribute() {}
   load() {}
@@ -106,6 +129,18 @@ describe('Pokéfy transport with simulated media', () => {
     player.dispose()
     vi.useRealTimers()
     vi.unstubAllGlobals()
+  })
+  it('keeps position across shared routes and resumes after a boss', () => {
+    player.restore(undefined, () => {})
+    const enter = (name: string) => player.follow(musicFor(undefined, name, null, 'adventure'), true)
+    enter('Route 1')
+    player.seek(12)
+    enter('Route 2')
+    expect(media).toHaveLength(1)
+    expect(media[0].currentTime).toBe(12)
+    player.follow('1-wild-pokemon-battle')
+    enter('Route 2')
+    expect(media[2].currentTime).toBe(12)
   })
   it('queues different effects without interrupting playback', () => {
     files.add('/heal')

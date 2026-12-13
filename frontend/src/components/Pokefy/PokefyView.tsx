@@ -1,3 +1,4 @@
+import { useMemo } from 'react'
 import { usePokefy } from '../../context/usePokefy'
 import { files, filterTracks, formatTime, regions, type Gen } from '../../data/pokefyTracks'
 import './Pokefy.css'
@@ -47,8 +48,19 @@ export function MiniPlayer({ open, active }: { open: () => void; active: boolean
 export function PokefyView() {
   const { player, currentTrack: track, isPlaying, volume, muted, pinned, currentTime, duration,
     durations, isLoop, isShuffle, searchQuery, activeGenFilter: gen, warning } = usePokefy()
-  const installed = filterTracks('ALL', '').filter(t => files.has(t.audioSrc))
-  const list = filterTracks(gen, searchQuery).sort((a, b) => Number(files.has(b.audioSrc)) - Number(files.has(a.audioSrc)))
+  const installed = useMemo(() => filterTracks('ALL', '').filter(t => files.has(t.audioSrc)), [])
+  const catalogRows = useMemo(() => {
+    const list = filterTracks(gen, searchQuery).sort((a, b) => Number(files.has(b.audioSrc)) - Number(files.has(a.audioSrc)))
+    return <div className="pf-list" key={gen + searchQuery}>
+          {list.map(t => <button type="button" key={t.id} aria-current={t === track} title={t.game + ' · ' + (t.aliases?.[0] ?? t.title)}
+            className={'pokefy-track-row' + (t === track ? ' is-playing' : '')} onClick={() => files.has(t.audioSrc) ? player.start([t]) : player.patch({ warning: 'Local file missing: ' + t.title })}>
+            <span>{t === track ? '▶' : ''}</span><span><b>{t.number}.</b> {t.title}</span>
+            <span className="pf-badge" style={{ color: colors[t.gen-1] }}>{t.gen === 5 && t.aliases ? t.aliases[1].toUpperCase() : t.region}</span>
+            <span>{!files.has(t.audioSrc) ? 'N/A' : durations[t.id] ? formatTime(durations[t.id]) : t.duration}</span>
+          </button>)}
+          {!list.length && <p>No tracks match your search.</p>}
+        </div>
+  }, [gen, searchQuery, track, durations, player])
   const progress = duration ? currentTime / duration * 100 : 0
   return <section className="pokefy" aria-label="Pokéfy music player">
     <div className="pokefy-header">
@@ -78,7 +90,7 @@ export function PokefyView() {
         </div>
         <div className="pf-deck">
           <div className="pf-art"><Cartridge gen={track.gen}/>
-            <div><strong>{track.title}</strong><span>Gen {track.gen} • {track.region}</span></div>
+            <div><strong>{track.title}</strong><span>Gen {track.gen} • {track.game}</span></div>
           </div>
           <div className="pf-bars" data-playing={isPlaying} aria-hidden="true">{Array.from({ length: 42 }, (_, i) =>
             <i key={i} style={{ height: (16 + 78 * Math.sin(i * .31) ** 4) + '%', animationDelay: -i * .17 + 's', animationDuration: .45 + (i % 7) / 10 + 's' }} />)}</div>
@@ -105,15 +117,7 @@ export function PokefyView() {
       </div>
       <div className="pokefy-box pf-catalog">
         <div className="pf-heading">SOUNDTRACKS ({gen === 'ALL' ? 'ALL GENERATIONS' : 'GEN ' + gen + ' • ' + regions[gen-1]})</div>
-        <div className="pf-list" key={gen + searchQuery}>
-          {list.map(t => <button type="button" key={t.id} aria-current={t === track} title={t.game + ' · ' + t.audioSrc}
-            className={'pokefy-track-row' + (t === track ? ' is-playing' : '')} onClick={() => files.has(t.audioSrc) ? player.start([t]) : player.patch({ warning: 'Local file missing: ' + t.title })}>
-            <span>{t === track ? '▶' : ''}</span><span><b>{t.number}.</b> {t.title}</span>
-            <span className="pf-badge" style={{ color: colors[t.gen-1] }}>{t.region}</span>
-            <span>{!files.has(t.audioSrc) ? 'N/A' : durations[t.id] ? formatTime(durations[t.id]) : t.duration}</span>
-          </button>)}
-          {!list.length && <p>No tracks match your search.</p>}
-        </div>
+        {catalogRows}
       </div>
     </div>
   </section>

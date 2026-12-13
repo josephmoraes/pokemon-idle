@@ -24,7 +24,7 @@ export function PokefyProvider({ children }: { children: ReactNode }) {
         try { localStorage.setItem(storageKey, JSON.stringify(value)) } catch { /* private mode */ }
       })
     }
-    const metadata = tracks.filter(t => files.has(t.audioSrc)).map(track => {
+    const metadata = tracks.filter(t => t.duration === '--:--' && files.has(t.audioSrc)).map(track => {
       const probe = new Audio()
       probe.preload = 'metadata'
       probe.onloadedmetadata = () => {

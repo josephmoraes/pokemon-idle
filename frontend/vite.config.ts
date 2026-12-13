@@ -1,4 +1,4 @@
-import { readdirSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
@@ -9,8 +9,13 @@ const localTracks = readdirSync(audioRoot, { recursive: true, encoding: 'utf8' }
   .filter(name => /^gen[1-8]\/[a-z0-9-]+\.(ogg|mp3|wav)$/.test(name))
   .map(name => '/assets/audio/' + name)
 
+const localAlbums = Array.from({ length: 8 }, (_, i) => {
+  const path = audioRoot + 'gen' + (i + 1) + '/catalog.json'
+  return existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : []
+}).flat()
+
 export default defineConfig({
-  define: { __POKEFY_FILES__: JSON.stringify(localTracks) },
+  define: { __POKEFY_ALBUMS__: JSON.stringify(localAlbums), __POKEFY_FILES__: JSON.stringify(localTracks) },
   devtools: {
     apply: 'serve',
   },

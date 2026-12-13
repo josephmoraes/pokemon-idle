@@ -333,6 +333,7 @@ async function embeddedServer() {
     POKEMON_IDLE_PORT: '0',
     POKEMON_IDLE_SESSION_TOKEN: token,
     POKEMON_IDLE_CATALOG: join(root, 'data', 'kanto-catalog.json'),
+    POKEMON_IDLE_MUSIC: join(dirname(process.execPath), '..', 'Pokefy'),
     POKEMON_IDLE_FRONTEND: join(root, 'frontend', 'dist'),
   })
   const server = await import(pathToFileURL(join(root, 'backend', 'dist', 'server.mjs')).href)

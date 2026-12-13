@@ -1,4 +1,5 @@
 import express from 'express'
+import { readdirSync } from 'node:fs'
 import cors from 'cors'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -160,7 +161,32 @@ const handleCoreError: ErrorRequestHandler = (error, _req, res, next) => {
   }
   next(error)
 }
-if (frontend) app.use(express.static(frontend))
+if (frontend) {
+  // Packs live beside the game directory so replacing the game keeps them intact.
+  const packs = process.env.POKEMON_IDLE_MUSIC
+  const roots = [join(frontend, 'assets', 'audio'), ...(packs ? [packs] : [])]
+  const installed = new Set<string>()
+  for (const root of roots) {
+    for (let gen = 1; gen <= 8; gen++) {
+      try {
+        for (const name of readdirSync(join(root, 'gen' + gen))) {
+          if (/^[a-z0-9-]+\.(mp3|ogg|wav)$/.test(name)) installed.add('/assets/audio/gen' + gen + '/' + name)
+        }
+      } catch { /* Optional generation not installed. */ }
+    }
+  }
+  app.get('/pokefy-library.js', (_req, res) => {
+    res.type('js').set('Cache-Control', 'no-store').send('window.pokefyFiles=' + JSON.stringify([...installed]))
+  })
+  app.use(express.static(frontend))
+  if (packs) {
+    const serve = express.static(packs, { index: false, redirect: false })
+    app.use('/assets/audio', (req, res, next) => {
+      if (installed.has('/assets/audio' + req.path)) serve(req, res, next)
+      else next()
+    })
+  }
+}
 app.use(handleCoreError)
 
 const server = app.listen(PORT, '127.0.0.1')
