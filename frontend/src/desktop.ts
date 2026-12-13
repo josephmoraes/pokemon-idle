@@ -1,6 +1,6 @@
 import type { MusicSettings } from './context/player'
 export type DesktopMode = 'compact' | 'extended'
-export type Panel = 'map' | 'party' | 'storage' | 'pokemon' | 'career' | 'training' | 'settings' | 'pokefy' | 'center' | 'mart'
+export type Panel = 'map' | 'party' | 'storage' | 'pokemon' | 'career' | 'settings' | 'pokefy' | 'center' | 'mart'
 
 export type Preferences = {
   pokefy?: MusicSettings

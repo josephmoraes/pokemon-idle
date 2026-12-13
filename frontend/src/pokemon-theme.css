@@ -22,7 +22,7 @@ button, .stage-location, .stage-stats, .stage-state, .stage-party small,
 
 .panel, .desktop-arena, .arena, .field-vitals, .fighter-card,
 .stage-party li, .stage-last-event, .battle-log,
-.adventure-tools details, .unlock-notice, .training-drawer, .storage-entry,
+.adventure-tools details, .unlock-notice, .storage-entry,
 .management-section, .career-section {
   border: 2px solid var(--frame-edge);
   border-radius: 0;
@@ -1209,7 +1209,6 @@ body:has(.desktop-tool .kanto-map-panel) { overflow: clip; }
 .stage-menu button[data-panel='mart'] { --icon-base: #7294e4; --icon-accent: #f67a85; }
 .stage-menu button[data-panel='center'] { --icon-base: #f1ddd2; --icon-accent: #df555a; }
 .stage-menu button[data-panel='career'] { --icon-base: #6d9cec; --icon-accent: #f2be69; }
-.stage-menu button[data-panel='training'] { --icon-base: #9099a6; --icon-accent: #d0d4d5; }
 .stage-menu button[data-panel='settings'] { --icon-base: #b088db; --icon-accent: #7fcac0; }
 .stage-shell .stage-menu button svg {
   color: var(--icon-base);

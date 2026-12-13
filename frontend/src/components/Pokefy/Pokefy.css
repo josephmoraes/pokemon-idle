@@ -159,7 +159,7 @@
 .game-drawer .drawer-content.desktop-tool { flex:1; min-height:0; height:auto; width:100%; max-width:1120px; padding:8px; margin:0 auto; overflow:auto; }
 .game-drawer .drawer-content:has(.pokefy) { padding:0; }
 .desktop-main .stage-shell[data-drawer=true] { grid-template-rows:auto minmax(0,1fr) auto; grid-template-columns:minmax(0,1fr); }
-.stage-shell[data-drawer=true][data-expanded=true] .stage-menu { grid-template-columns:repeat(9,minmax(0,1fr)); }
+.stage-shell[data-drawer=true][data-expanded=true] .stage-menu { grid-template-columns:repeat(8,minmax(0,1fr)); }
 .stage-shell[data-drawer=true][data-expanded=true] .stage-menu button { min-height:40px; }
 @media (prefers-reduced-motion:no-preference) {
   [data-reduced-motion=false] :is(.game-drawer,.center-scene) { animation:panel-rise .23s ease-out; }
@@ -176,13 +176,6 @@
 @media (prefers-reduced-motion:reduce) { .pf-bars i { animation:none; } }
 
 .stage-shell .stage-menu button[data-panel=pokefy] { --icon-base:#63cf91; --icon-accent:#f1eb9e; }
-.stage-shell[data-expanded=true]:not([data-drawer=true]) .stage-menu {
-  grid-template-columns:repeat(5,minmax(0,1fr));
-}
-.stage-shell[data-expanded=true]:not([data-drawer=true]) .stage-menu button[data-panel=pokefy] {
-  grid-area:1 / 5 / 3 / 6;
-  color:#88e6aa;
-}
 .stage-shell .pf-mini span {
   overflow:hidden;
   max-width:clamp(70px,13vw,170px);
@@ -199,5 +192,5 @@
 }
 @media (max-width:620px) {
   .stage-shell[data-expanded=false] .stage-menu button { flex-direction:column; gap:0; }
-  .stage-shell[data-expanded=false] .stage-menu { display:grid; grid-template-columns:repeat(9,minmax(0,1fr)); }
+  .stage-shell[data-expanded=false] .stage-menu { display:grid; grid-template-columns:repeat(8,minmax(0,1fr)); }
 }

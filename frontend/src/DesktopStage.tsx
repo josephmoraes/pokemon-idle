@@ -18,7 +18,6 @@ const navigation: readonly [Panel, string, string, string][] = [
   ['mart', 'Mart', 'M4 4h2V2h4v2h2v2h2l1 9H1l1-9h2z', 'M6 3h4v2H6zM8 7h3v6H5v-2h3z'],
   ['center', 'Center', 'M5 2h6v2h2v2h2v8H1V6h2V4h2z', 'M5 3h6v2h2v2H3V5h2zM7 5h2v2H7zM7 10h2v4H7z'],
   ['career', 'Career', 'M3 1h10v4h-2v2H9v2h3v2h1v3h-2v1H5v-1H3v-3h1V9h3V7H5V5H3z', 'M4 2h2v3H4zm6 0h2v3h-2zM6 10h4v1h1v2h-1v1H6v-1H5v-2h1z'],
-  ['training', 'Training', 'M1 5h2V3h2v4h6V3h2v2h2v6h-2v2h-2V9H5v4H3v-2H1z', 'M3 4h1v8H3zM6 7h4v1H6zM12 4h1v8h-1z'],
   ['pokefy', 'Pokéfy', 'M5 3L15 1V11H14V13H10V12H9V9H10V8H13V5L7 6V13H6V15H2V14H1V11H2V10H5Z', 'M2 11H5V12H2ZM10 9H13V10H10Z'],
   ['settings', 'Settings', 'M6 1h4v2h3v3h2v4h-2v3h-3v2H6v-2H3v-3H1V6h2V3h3zm0 5v4h4V6z', 'M6 2h4v2H6zM2 6h2v4H2zM12 6h2v4h-2zM6 12h4v2H6z'],
 ]

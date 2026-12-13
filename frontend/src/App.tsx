@@ -4,7 +4,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import './App.css'
 import './pokemon-theme.css'
 import { PokefyView } from './components/Pokefy/PokefyView'
-import { BattlePanel, type BattleSnapshot } from './BattlePanel'
+import type { BattleSnapshot } from './BattlePanel'
 import { AdventureMap, AdventurePanel, AreaUnlock, type AdventureState } from './AdventurePanel'
 import { ManagementPanel, type PartyMode, type Pokemon, type Profile } from './ManagementPanel'
 import { CareerPanel, type CareerState } from './CareerPanel'
@@ -229,7 +229,6 @@ function Game() {
   }
 
   const battleActive = battle !== null && battle.phase !== 'center' && battle.phase !== 'complete'
-  const training = session?.mode === 'training'
   const career = session?.mode === 'career'
   const exploring = session?.mode === 'adventure'
   const adventure = session?.adventure ?? null
@@ -252,9 +251,6 @@ function Game() {
       case 'career':
         return session?.career ? <CareerPanel career={session.career} battle={career ? battle : null} busy={busy}
           occupied={!career && battleActive} partySize={play.parties.career.length} send={battleAction} /> : null
-      case 'training':
-        return <BattlePanel battle={training ? battle : null} busy={busy || (!training && battleActive)}
-          start={() => battleAction('battle/start')} stop={() => battleAction('battle/stop')} />
       case 'map':
         return adventure && <section className="panel kanto-map-panel">
           <h1>Kanto Map</h1>
@@ -303,11 +299,6 @@ function Game() {
             <CareerPanel career={session.career} battle={career ? battle : null} busy={busy}
               occupied={!career && battleActive} partySize={profile.parties.career.length} send={battleAction} />
           )}
-          <details className="training-drawer" open={training}>
-            <summary>Training Battle</summary>
-            <BattlePanel battle={training ? battle : null} busy={busy || (!training && battleActive)}
-              start={() => battleAction('battle/start')} stop={() => battleAction('battle/stop')} />
-          </details>
           {battleError && <p role="alert" className="error">{battleError}</p>}
           <ManagementPanel profile={profile} areas={session?.adventure?.areas ?? []} money={session?.adventure?.money} busy={busy} battle={battle}
             exploring={session?.mode === 'adventure' && battleActive} careerLocked={career && battleActive}

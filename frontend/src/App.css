@@ -37,9 +37,9 @@ button:disabled { cursor: default; opacity: .48; }
 .adventure-progress { display: grid; gap: 4px; align-content: center; font-size: .875rem; color: #b4cbd0; }
 .field-battle { margin-top: 16px; padding-top: 14px; border-top: 1px solid #36505a; }
 .adventure-tools { display: grid; gap: 8px; margin-top: 16px; }
-.adventure-tools details, .unlock-notice, .training-drawer, .storage-entry { border: 1px solid #36505a; border-radius: 8px; padding: 10px 12px; }
-.unlock-notice, .training-drawer, .storage-entry { margin-top: 12px; margin-bottom: 12px; }
-.unlock-notice .battle-actions, .storage-entry .panel, .training-drawer .panel { margin-top: 8px; }
+.adventure-tools details, .unlock-notice, .storage-entry { border: 1px solid #36505a; border-radius: 8px; padding: 10px 12px; }
+.unlock-notice, .storage-entry { margin-top: 12px; margin-bottom: 12px; }
+.unlock-notice .battle-actions, .storage-entry .panel { margin-top: 8px; }
 .storage-entry summary { text-transform: capitalize; }
 summary { cursor: pointer; }
 .capture-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); align-items: end; gap: 8px; margin-top: 10px; }

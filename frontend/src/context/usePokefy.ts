@@ -20,7 +20,7 @@ export function usePokefy() {
 export function musicFor(panel: Panel | undefined, area: string, battle: BattleSnapshot | null,
   mode: string | null, trainer?: string) {
   if (panel === 'pokefy') return ''
-  if (panel && panel !== 'career' && panel !== 'training') return '1-pokemon-center'
+  if (panel && panel !== 'career') return '1-pokemon-center'
   const active = battle && ['fighting', 'switching'].includes(battle.phase)
   if (panel === 'career' && (!active || mode !== 'career')) return '1-career'
   if (active && mode === 'career') {
